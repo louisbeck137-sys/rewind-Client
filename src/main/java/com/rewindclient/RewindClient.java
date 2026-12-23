@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -103,35 +104,64 @@ public final class RewindClient implements ClientModInitializer {
     }
 
     private static void applyPerformancePreset(MinecraftClient client) {
+        var options = client.options;
+
         if (CONFIG.performanceBoost) {
             if (!CONFIG.hasSavedPerformanceOptions) {
-                CONFIG.savedCloudMode = client.options.getCloudRenderMode().getValue().name();
-                CONFIG.savedParticlesMode = client.options.getParticles().getValue().name();
-                CONFIG.savedEntityDistance = client.options.getEntityDistanceScaling().getValue();
+                CONFIG.savedCloudMode = options.getCloudRenderMode().getValue().name();
+                CONFIG.savedParticlesMode = options.getParticles().getValue().name();
+                CONFIG.savedEntityDistance = options.getEntityDistanceScaling().getValue();
+                CONFIG.savedViewDistance = options.getViewDistance().getValue();
+                CONFIG.savedSimulationDistance = options.getSimulationDistance().getValue();
+                CONFIG.savedBiomeBlendRadius = options.getBiomeBlendRadius().getValue();
+                CONFIG.savedEntityShadows = options.getEntityShadows().getValue();
+                CONFIG.savedGraphicsMode = options.getGraphicsMode().getValue().name();
                 CONFIG.hasSavedPerformanceOptions = true;
                 CONFIG.save();
             }
 
-            client.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
-            client.options.getParticles().setValue(ParticlesMode.MINIMAL);
-            client.options.getEntityDistanceScaling().setValue(0.5D);
-        } else if (CONFIG.hasSavedPerformanceOptions) {
-            try {
-                client.options.getCloudRenderMode().setValue(CloudRenderMode.valueOf(CONFIG.savedCloudMode));
-            } catch (IllegalArgumentException ignored) {
-                client.options.getCloudRenderMode().setValue(CloudRenderMode.FANCY);
-            }
-
-            try {
-                client.options.getParticles().setValue(ParticlesMode.valueOf(CONFIG.savedParticlesMode));
-            } catch (IllegalArgumentException ignored) {
-                client.options.getParticles().setValue(ParticlesMode.ALL);
-            }
-
-            client.options.getEntityDistanceScaling().setValue(CONFIG.savedEntityDistance);
-            CONFIG.hasSavedPerformanceOptions = false;
-            CONFIG.save();
+            // Reduce the expensive parts of the frame and chunk update workload.
+            options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+            options.getParticles().setValue(ParticlesMode.MINIMAL);
+            options.getEntityDistanceScaling().setValue(0.35D);
+            options.getViewDistance().setValue(Math.min(CONFIG.savedViewDistance, 6));
+            options.getSimulationDistance().setValue(Math.min(CONFIG.savedSimulationDistance, 4));
+            options.getBiomeBlendRadius().setValue(0);
+            options.getEntityShadows().setValue(false);
+            options.getGraphicsMode().setValue(GraphicsMode.FAST);
+            return;
         }
+
+        if (!CONFIG.hasSavedPerformanceOptions) {
+            return;
+        }
+
+        try {
+            options.getCloudRenderMode().setValue(CloudRenderMode.valueOf(CONFIG.savedCloudMode));
+        } catch (IllegalArgumentException ignored) {
+            options.getCloudRenderMode().setValue(CloudRenderMode.FANCY);
+        }
+
+        try {
+            options.getParticles().setValue(ParticlesMode.valueOf(CONFIG.savedParticlesMode));
+        } catch (IllegalArgumentException ignored) {
+            options.getParticles().setValue(ParticlesMode.ALL);
+        }
+
+        try {
+            options.getGraphicsMode().setValue(GraphicsMode.valueOf(CONFIG.savedGraphicsMode));
+        } catch (IllegalArgumentException ignored) {
+            options.getGraphicsMode().setValue(GraphicsMode.FANCY);
+        }
+
+        options.getEntityDistanceScaling().setValue(CONFIG.savedEntityDistance);
+        options.getViewDistance().setValue(CONFIG.savedViewDistance);
+        options.getSimulationDistance().setValue(CONFIG.savedSimulationDistance);
+        options.getBiomeBlendRadius().setValue(CONFIG.savedBiomeBlendRadius);
+        options.getEntityShadows().setValue(CONFIG.savedEntityShadows);
+
+        CONFIG.hasSavedPerformanceOptions = false;
+        CONFIG.save();
     }
 
     private static void renderHud(net.minecraft.client.gui.DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
