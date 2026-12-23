@@ -30,26 +30,85 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build mod
+      - name: Build REWIND CLIENT
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean build
           echo "MOD_VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
 
-      - name: Upload build artifact
+      - name: Download compatible Fabric performance mods
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/performance-pack/mods
+
+          download_mod() {
+            local version_id="$1"
+            local label="$2"
+            local metadata
+            local file_url
+            local file_name
+            metadata="$(curl -fsSL "https://api.modrinth.com/v2/version/${version_id}")"
+            file_url="$(jq -er '.files[] | select(.primary == true) | .url' <<< "$metadata" | head -n1)"
+            file_name="$(jq -er '.files[] | select(.primary == true) | .filename' <<< "$metadata" | head -n1)"
+            curl -fL --retry 3 "$file_url" -o "build/performance-pack/mods/$file_name"
+            echo "$label: $(jq -r '.version_number' <<< "$metadata") ($file_name)"
+          }
+
+          # Pinned Modrinth versions, all for Minecraft 1.21.4 / Fabric.
+          download_mod "c3YkZvne" "Sodium"
+          download_mod "YPgAqjpx" "Sodium Extras"
+          download_mod "bQqTkp1S" "Distant Horizons"
+
+          cp "build/libs/rewind-client-${MOD_VERSION}.jar" build/performance-pack/mods/
+
+          # Fabric API version matches the project's pinned Gradle property.
+          FABRIC_API_VERSION="$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)"
+          FABRIC_API_META="$(curl -fsSLG "https://api.modrinth.com/v2/project/fabric-api/version" \
+            --data-urlencode 'game_versions=["1.21.4"]' \
+            --data-urlencode 'loaders=["fabric"]')"
+          FABRIC_API_FILE="$(jq -er --arg v "$FABRIC_API_VERSION" '.[] | select(.version_number == $v) | .files[] | select(.primary == true) | .url' <<< "$FABRIC_API_META" | head -n1)"
+          FABRIC_API_NAME="$(jq -er --arg v "$FABRIC_API_VERSION" '.[] | select(.version_number == $v) | .files[] | select(.primary == true) | .filename' <<< "$FABRIC_API_META" | head -n1)"
+          curl -fL --retry 3 "$FABRIC_API_FILE" -o "build/performance-pack/mods/$FABRIC_API_NAME"
+
+          cat > build/performance-pack/INSTALL.txt <<'EOF'
+          REWIND CLIENT PERFORMANCE BUNDLE
+          Minecraft Java Edition 1.21.4 / Fabric
+
+          1. Install Fabric Loader 0.16.14 or newer for Minecraft 1.21.4.
+          2. Copy every JAR from the mods folder into your instance's mods folder.
+          3. Launch the Fabric 1.21.4 profile.
+
+          Included: REWIND CLIENT, Fabric API, Sodium, Sodium Extras, Distant Horizons.
+
+          Distant Horizons can be switched on/off in its settings button beside the FOV
+          slider in Minecraft Options. Sodium and Sodium Extras options are in Video Settings.
+
+          Distant Horizons adds distant terrain LODs. It can use extra CPU, GPU and memory,
+          especially while building LOD data; it is optional and does not guarantee higher FPS.
+          EOF
+
+          mkdir -p build/distributions
+          (cd build/performance-pack && zip -qr "../distributions/rewind-client-performance-1.21.4.zip" .)
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: rewind-client-minecraft-1.21.4
-          path: build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+          name: rewind-client-performance-minecraft-1.21.4
+          path: |
+            build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+            build/distributions/rewind-client-performance-1.21.4.zip
           if-no-files-found: error
           retention-days: 30
 
-      - name: Attach JAR to Minecraft 1.21.4 release
+      - name: Attach JAR and performance bundle to Minecraft 1.21.4 release
         if: startsWith(github.ref, 'refs/tags/mc-1.21.4')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mc-1.21.4
-          files: build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+          files: |
+            build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+            build/distributions/rewind-client-performance-1.21.4.zip
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
