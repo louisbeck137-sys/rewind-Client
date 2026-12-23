@@ -7,7 +7,7 @@ import net.minecraft.text.Text;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "X-ray", "PvP", "Performance"
+            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Performance"
     };
 
     private int selectedTab;
@@ -45,7 +45,7 @@ public final class RewindScreen extends Screen {
             case 1 -> buildVisuals();
             case 2 -> buildEsp();
             case 3 -> buildXray();
-            case 4 -> buildPvp();
+            case 4 -> buildHud();
             case 5 -> buildPerformance();
             default -> selectedTab = 0;
         }
@@ -89,11 +89,9 @@ public final class RewindScreen extends Screen {
         addToggle("Coal", RewindClient.CONFIG.oreCoal, () -> RewindClient.CONFIG.oreCoal = !RewindClient.CONFIG.oreCoal, 11);
     }
 
-    private void buildPvp() {
-        addToggle("Target distance display", RewindClient.CONFIG.reachDisplay, () -> RewindClient.CONFIG.reachDisplay = !RewindClient.CONFIG.reachDisplay, 0);
-        addAction("Display limit: " + String.format("%.1fm", RewindClient.CONFIG.reachDisplayLimit), () -> {
-            RewindClient.CONFIG.reachDisplayLimit = next(RewindClient.CONFIG.reachDisplayLimit, new double[]{3.0D, 4.0D, 4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D});
-        }, 1);
+    private void buildHud() {
+        addToggle("Show FPS", RewindClient.CONFIG.showFps, () -> RewindClient.CONFIG.showFps = !RewindClient.CONFIG.showFps, 0);
+        addToggle("Show coordinates", RewindClient.CONFIG.showCoordinates, () -> RewindClient.CONFIG.showCoordinates = !RewindClient.CONFIG.showCoordinates, 1);
     }
 
     private void buildPerformance() {
@@ -140,12 +138,10 @@ public final class RewindScreen extends Screen {
         context.drawTextWithShadow(textRenderer, Text.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF);
         context.drawTextWithShadow(textRenderer, Text.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585);
 
-        if (selectedTab == 4) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Server rules determine actual attack reach."), contentX, firstRowY + 58, 0xFFAAAAAA);
-        } else if (selectedTab == 3) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Finds ores in currently loaded client chunks."), contentX, height - 42, 0xFFAAAAAA);
+        if (selectedTab == 3) {
+            context.drawTextWithShadow(textRenderer, Text.literal("Scans blocks in currently loaded chunks."), contentX, height - 42, 0xFFAAAAAA);
         } else if (selectedTab == 0) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Movement changes are client-side."), contentX, firstRowY + 150, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Local movement changes may be rejected by servers."), contentX, firstRowY + 150, 0xFFAAAAAA);
         }
 
         super.render(context, mouseX, mouseY, delta);
