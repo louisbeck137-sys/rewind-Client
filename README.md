@@ -1,6 +1,6 @@
 # REWIND CLIENT
 
-A modular Fabric client for **Minecraft Java 1.21.4**.
+A modular Fabric client for **Minecraft Java**.
 
 ## Features
 
