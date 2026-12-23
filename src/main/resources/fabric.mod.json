@@ -3,13 +3,16 @@
   "id": "rewind-client",
   "version": "${version}",
   "name": "REWIND CLIENT",
-  "description": "A modular performance and utility client for Minecraft 1.21.4.",
+  "description": "A singleplayer Hardcore utility and gameplay mod for Minecraft 1.21.4.",
   "authors": [
     "Rewind"
   ],
   "license": "MIT",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "com.rewindclient.RewindCommon"
+    ],
     "client": [
       "com.rewindclient.RewindClient"
     ]
