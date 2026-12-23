@@ -27,18 +27,18 @@ public final class RewindCommon implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(RewindCommon::onServerStopping);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(RewindCommon::allowDamage);
 
-        System.out.println("[REWIND CLIENT] Singleplayer gameplay hooks initialized.");
+        System.out.println("[REWIND CLIENT] Integrated-world host gameplay hooks initialized.");
     }
 
     private static void onServerTick(MinecraftServer server) {
         var players = server.getPlayerManager().getPlayerList();
-        boolean soloWorld = server.isSingleplayer() && players.size() == 1;
+        boolean hostWorld = server.isSingleplayer();
 
         for (ServerPlayerEntity player : players) {
             UUID uuid = player.getUuid();
             PlayerState state = PLAYER_STATES.get(uuid);
 
-            if (!soloWorld || !server.isHost(player.getGameProfile())
+            if (!hostWorld || !server.isHost(player.getGameProfile())
                     || player.isCreative() || player.isSpectator()) {
                 if (state != null) {
                     restore(player, state);
@@ -72,9 +72,7 @@ public final class RewindCommon implements ModInitializer {
     }
 
     private static boolean isSoloHost(MinecraftServer server, ServerPlayerEntity player) {
-        return server.isSingleplayer()
-                && server.isHost(player.getGameProfile())
-                && server.getPlayerManager().getPlayerList().size() == 1;
+        return server.isSingleplayer() && server.isHost(player.getGameProfile());
     }
 
     private static void applyFlight(ServerPlayerEntity player, PlayerState state) {
