@@ -1,0 +1,54 @@
+name: Build Minecraft 1.21.4 client
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - mc-1.21.4
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build mod
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewind-client-minecraft-1.21.4
+          path: build/libs/rewind-client-1.1.0.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach JAR to Minecraft 1.21.4 release
+        if: startsWith(github.ref, 'refs/tags/mc-1.21.4')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mc-1.21.4
+          files: build/libs/rewind-client-1.1.0.jar
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
