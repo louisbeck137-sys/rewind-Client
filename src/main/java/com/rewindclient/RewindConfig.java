@@ -45,6 +45,11 @@ public final class RewindConfig {
     public String savedCloudMode = "FANCY";
     public String savedParticlesMode = "ALL";
     public double savedEntityDistance = 1.0D;
+    public int savedViewDistance = 12;
+    public int savedSimulationDistance = 8;
+    public int savedBiomeBlendRadius = 2;
+    public boolean savedEntityShadows = true;
+    public String savedGraphicsMode = "FANCY";
 
     public static RewindConfig load() {
         try {
