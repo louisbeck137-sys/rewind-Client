@@ -14,7 +14,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticlesMode;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,12 +21,11 @@ import org.slf4j.LoggerFactory;
 public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    public static final RewindConfig CONFIG = RewindConfig.load();
+    public static final RewindConfig CONFIG = RewindCommon.CONFIG;
 
     private static KeyBinding openMenuKey;
     private static Double originalGamma;
     private static boolean ownsNightVision;
-    private static boolean appliedNoGravity;
 
     @Override
     public void onInitializeClient() {
@@ -42,7 +40,7 @@ public final class RewindClient implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
         HudRenderCallback.EVENT.register(RewindClient::renderHud);
 
-        LOGGER.info("REWIND CLIENT 1.1.0 initialized for Minecraft 1.21.4");
+        LOGGER.info("REWIND CLIENT 1.2.0 initialized for Minecraft 1.21.4");
     }
 
     private static void onClientTick(MinecraftClient client) {
@@ -71,45 +69,6 @@ public final class RewindClient implements ClientModInitializer {
             applyFullbright(client, player);
         } else {
             removeFullbright(client, player);
-        }
-
-        if (CONFIG.noFall) {
-            player.fallDistance = 0.0F;
-        }
-
-        if (CONFIG.fly && !player.isSpectator()) {
-            player.setNoGravity(true);
-            appliedNoGravity = true;
-
-            Vec3d velocity = player.getVelocity();
-            double vertical = 0.0D;
-            if (client.options.jumpKey.isPressed()) {
-                vertical = CONFIG.flySpeed;
-            } else if (client.options.sneakKey.isPressed()) {
-                vertical = -CONFIG.flySpeed;
-            }
-            player.setVelocity(velocity.x, vertical, velocity.z);
-        } else if (appliedNoGravity) {
-            player.setNoGravity(false);
-            appliedNoGravity = false;
-        }
-
-        if (CONFIG.speed) {
-            boolean moving = client.options.forwardKey.isPressed()
-                    || client.options.backKey.isPressed()
-                    || client.options.leftKey.isPressed()
-                    || client.options.rightKey.isPressed();
-
-            if (moving) {
-                Vec3d velocity = player.getVelocity();
-                double horizontalSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-                double targetSpeed = 0.10D * CONFIG.speedMultiplier;
-
-                if (horizontalSpeed > 0.001D && horizontalSpeed < targetSpeed) {
-                    double scale = targetSpeed / horizontalSpeed;
-                    player.setVelocity(velocity.x * scale, velocity.y, velocity.z * scale);
-                }
-            }
         }
 
         OreScanner.tick(client);
