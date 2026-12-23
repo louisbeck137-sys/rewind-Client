@@ -1,18 +1,20 @@
 # REWIND CLIENT
 
-A modular Fabric mod for **Minecraft Java 1.21.4**.
+A modular Fabric client mod for **Minecraft Java 1.21.4**.
 
 ## Features
 
-- **Menu:** press `R` to open the dark, square-edged REWIND CLIENT menu.
-- **Singleplayer gameplay cheats:** server-backed Fly, Speed, No Fall, and Reach work in a solo Survival world, including Hardcore. They do not switch the player to Creative or turn off the world's Hardcore flag.
-- **Solo lock:** gameplay changes run only when the integrated server has exactly one player and that player is the local host. They are restored if another player joins or the world closes.
+- **Menu:** press `R` to open the dark REWIND CLIENT menu.
+- **Host gameplay features:** server-backed Fly, Speed, No Fall, and Reach work for the world owner in solo worlds and integrated **Open to LAN** worlds.
+- **Host-only control:** the integrated server applies movement and damage changes only to the host player. Friends joining the LAN world are not modified. No anti-cheat bypass or stealth behavior is included.
 - **Visuals:** Fullbright.
 - **ESP:** player and mob bounding-box outlines.
-- **X-ray tools:** scans block data in currently loaded chunks and lists selected nearby ores with coordinates.
-- **HUD:** independent FPS and coordinate display, plus ore finder output.
-- **Performance:** preset disables clouds, reduces particles, and lowers entity render distance. Original settings are restored when the preset is disabled.
+- **Ore locator:** scans blocks in currently loaded chunks and lists selected nearby ores with coordinates.
+- **HUD:** FPS, coordinates, and ore finder output.
+- **FPS performance preset:** switches graphics to Fast, disables clouds and entity shadows, minimizes particles, reduces entity render distance, caps render distance at 6 chunks, caps simulation distance at 4 chunks, and disables biome blending. The preset saves and restores the previous values.
 - **Config:** settings are stored in `config/rewind-client.json`.
+
+The performance preset reduces rendering and simulation workload. Actual FPS gains depend on the PC, scene, drivers, and whether the game is CPU- or GPU-limited.
 
 ## Build
 
@@ -41,12 +43,19 @@ build/libs/rewind-client-1.2.0.jar
 3. Put `rewind-client-1.2.0.jar` in the Minecraft `mods` folder.
 4. Launch the Fabric 1.21.4 profile.
 
-## Hardcore safety
+## Using host gameplay features with friends
 
-The mod never changes the world's Hardcore setting or changes the player's Survival game mode. Server-backed cheats are enabled only in a local integrated world with exactly one player. The mod restores modified attributes and abilities when a feature is disabled or the player leaves the world.
+1. Install the mod on the PC hosting the world.
+2. Start the world in Survival.
+3. Open the world to LAN.
+4. Open the REWIND CLIENT menu and enable the desired features.
 
-These cheats are intended for a local singleplayer save. On dedicated servers and LAN sessions with more than one player, gameplay changes are locked.
+The mod changes only the host player's server-side attributes. Friends can join without having the client UI installed; the mod does not add custom network packets. A dedicated server is not supported by this client build.
+
+## Hardcore
+
+The mod does not change the world's Hardcore setting or switch the player to Creative or Spectator. Fly, Speed, No Fall, and Reach change gameplay rules for the host player, so use them only in worlds where everyone playing agrees.
 
 ## Compatibility
 
-This release line targets Minecraft **1.21.4**. Builds for that Minecraft version are grouped under the `mc-1.21.4` release.
+This release line targets Minecraft **1.21.4** and uses Fabric. The separate legacy Minecraft 1.0.0 build uses a different modding system.
