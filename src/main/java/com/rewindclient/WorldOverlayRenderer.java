@@ -46,7 +46,7 @@ public final class WorldOverlayRenderer {
                 }
 
                 Box box = target.getBoundingBox().expand(0.035D);
-                WorldRenderer.drawBox(matrices, lines, box, 0.20F, 0.72F, 1.0F, 0.95F);
+                WorldRenderer.drawBox(matrices, lines, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0.20F, 0.72F, 1.0F, 0.95F);
             }
         }
 
@@ -59,7 +59,8 @@ public final class WorldOverlayRenderer {
             );
 
             for (LivingEntity entity : entities) {
-                WorldRenderer.drawBox(matrices, lines, entity.getBoundingBox().expand(0.025D), 1.0F, 0.58F, 0.16F, 0.95F);
+                Box box = entity.getBoundingBox().expand(0.025D);
+                WorldRenderer.drawBox(matrices, lines, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 1.0F, 0.58F, 0.16F, 0.95F);
             }
         }
 
