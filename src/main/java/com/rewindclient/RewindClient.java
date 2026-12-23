@@ -8,19 +8,16 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.particle.ParticlesMode;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.ParticlesMode;
 import net.minecraft.text.Text;
-import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.Locale;
 
 public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
@@ -48,10 +45,6 @@ public final class RewindClient implements ClientModInitializer {
         LOGGER.info("REWIND CLIENT 1.1.0 initialized for Minecraft 1.21.4");
     }
 
-    public static void saveConfig() {
-        CONFIG.save();
-    }
-
     private static void onClientTick(MinecraftClient client) {
         while (openMenuKey.wasPressed()) {
             if (client.currentScreen == null) {
@@ -64,7 +57,7 @@ public final class RewindClient implements ClientModInitializer {
         applyPerformancePreset(client);
 
         if (client.player == null || client.world == null) {
-            if (!CONFIG.fullbright && originalGamma != null) {
+            if (originalGamma != null && !CONFIG.fullbright) {
                 client.options.getGamma().setValue(originalGamma);
                 originalGamma = null;
                 ownsNightVision = false;
@@ -188,44 +181,37 @@ public final class RewindClient implements ClientModInitializer {
             return;
         }
 
-        int y = 8;
-        boolean drawPanel = CONFIG.oreLocator || CONFIG.reachDisplay || CONFIG.playerEsp;
-        if (drawPanel) {
-            context.fill(6, 6, 230, 12 + 15 * 9, 0x88000000);
+        int lineCount = 0;
+        if (CONFIG.showFps) lineCount++;
+        if (CONFIG.showCoordinates) lineCount++;
+        if (CONFIG.oreLocator) lineCount += 7;
+
+        if (lineCount == 0) {
+            return;
+        }
+
+        int panelHeight = 8 + lineCount * 12;
+        context.fill(6, 6, 250, panelHeight, 0x88000000);
+
+        int y = 10;
+        if (CONFIG.showFps) {
+            context.drawTextWithShadow(client.textRenderer, Text.literal("FPS  " + client.getCurrentFps()), 12, y, 0xFFFFFFFF);
+            y += 12;
+        }
+
+        if (CONFIG.showCoordinates) {
+            var pos = client.player.getBlockPos();
+            String coordinates = "XYZ  " + pos.getX() + "  " + pos.getY() + "  " + pos.getZ();
+            context.drawTextWithShadow(client.textRenderer, Text.literal(coordinates), 12, y, 0xFFB8B8B8);
+            y += 12;
         }
 
         if (CONFIG.oreLocator) {
             context.drawTextWithShadow(client.textRenderer, Text.literal("REWIND ORE FINDER"), 12, y, 0xFF55A8FF);
-            y += 14;
+            y += 12;
             for (String line : OreScanner.getResults()) {
                 context.drawTextWithShadow(client.textRenderer, Text.literal(line), 12, y, 0xFFB8F28B);
                 y += 12;
-            }
-        }
-
-        if (CONFIG.reachDisplay && client.crosshairTarget instanceof EntityHitResult hit) {
-            double distance = client.player.getPos().distanceTo(hit.getEntity().getPos());
-            if (distance <= CONFIG.reachDisplayLimit) {
-                String value = String.format(Locale.ROOT, "TARGET  %.2fm", distance);
-                context.drawTextWithShadow(client.textRenderer, Text.literal(value), 12, y, 0xFFFFC266);
-                y += 14;
-            }
-        }
-
-        if (CONFIG.playerEsp) {
-            for (PlayerEntity target : client.world.getPlayers()) {
-                if (target == client.player || target.isRemoved()) {
-                    continue;
-                }
-                if (target.squaredDistanceTo(client.player) > 48.0D * 48.0D) {
-                    continue;
-                }
-                String label = target.getName().getString() + "  " + String.format(Locale.ROOT, "%.1f hearts", target.getHealth() / 2.0F);
-                context.drawTextWithShadow(client.textRenderer, Text.literal(label), 12, y, 0xFF8BC7FF);
-                y += 12;
-                if (y > 180) {
-                    break;
-                }
             }
         }
     }
