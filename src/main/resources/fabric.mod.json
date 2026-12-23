@@ -3,7 +3,7 @@
   "id": "rewind-client",
   "version": "${version}",
   "name": "REWIND CLIENT",
-  "description": "A singleplayer Hardcore utility and gameplay mod for Minecraft 1.21.4.",
+  "description": "A host-controlled gameplay and FPS performance mod for Minecraft 1.21.4.",
   "authors": [
     "Rewind"
   ],
