@@ -12,9 +12,10 @@ A modular Fabric client mod for **Minecraft Java 1.21.4**.
 - **Ore locator:** scans blocks in currently loaded chunks and lists selected nearby ores with coordinates.
 - **HUD:** FPS, coordinates, and ore finder output.
 - **FPS performance preset:** switches graphics to Fast, disables clouds and entity shadows, minimizes particles, reduces entity render distance, caps render distance at 6 chunks, caps simulation distance at 4 chunks, and disables biome blending. The preset saves and restores the previous values.
+- **Bundled performance mods:** Sodium, Sodium Extras, and Distant Horizons are included in the separate ready-to-install performance bundle for Minecraft 1.21.4. They remain separate mod JARs rather than being merged into REWIND CLIENT, which preserves their own updates and compatibility checks.
 - **Config:** settings are stored in `config/rewind-client.json`.
 
-The performance preset reduces rendering and simulation workload. Actual FPS gains depend on the PC, scene, drivers, and whether the game is CPU- or GPU-limited.
+The performance preset reduces rendering and simulation workload. Sodium replaces the vanilla renderer and can improve FPS and frame pacing. Sodium Extras adds configurable rendering/performance options. Distant Horizons renders distant terrain as lower-detail LODs; it is optional and can add CPU/GPU/memory load while generating or drawing LODs, so it does not guarantee higher FPS.
 
 ## Build
 
@@ -30,18 +31,23 @@ Build:
 ./gradlew --no-daemon clean build
 ```
 
-Output:
+Outputs:
 
 ```
-build/libs/rewind-client-1.3.0.jar
+build/libs/rewind-client-1.4.0.jar
+build/distributions/rewind-client-performance-1.21.4.zip
 ```
 
 ## Install
 
 1. Install Fabric Loader for Minecraft 1.21.4.
 2. Install Fabric API for Minecraft 1.21.4.
-3. Put `rewind-client-1.3.0.jar` in the Minecraft `mods` folder.
-4. Launch the Fabric 1.21.4 profile.
+3. For the complete performance setup, extract `rewind-client-performance-1.21.4.zip` into your Minecraft 1.21.4 instance. It contains REWIND CLIENT, Fabric API, Sodium, Sodium Extras, and Distant Horizons in the `mods` folder.
+4. Keep Fabric Loader 0.16.14+ installed and launch the Fabric 1.21.4 profile.
+
+## Distant Horizons on/off
+
+Distant Horizons is optional. Open the Distant Horizons settings button beside the FOV slider in Minecraft Options, then toggle rendering on its main settings page. You can turn it off there without removing the mod. Its extra LOD distance can be configured independently of vanilla render distance.
 
 ## Using host gameplay features with friends
 
