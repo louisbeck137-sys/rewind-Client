@@ -20,13 +20,13 @@ public final class RewindConfig {
     public boolean playerEsp = false;
     public boolean mobEsp = false;
     public boolean oreLocator = false;
-    public boolean reachDisplay = false;
+    public boolean showCoordinates = true;
+    public boolean showFps = true;
     public boolean performanceBoost = false;
 
     public double flySpeed = 0.25D;
     public double speedMultiplier = 1.5D;
     public int oreScanRadius = 12;
-    public double reachDisplayLimit = 6.0D;
 
     public boolean oreDiamonds = true;
     public boolean oreAncientDebris = true;
@@ -74,7 +74,6 @@ public final class RewindConfig {
         flySpeed = clamp(flySpeed, 0.05D, 1.0D);
         speedMultiplier = clamp(speedMultiplier, 1.0D, 5.0D);
         oreScanRadius = Math.max(4, Math.min(24, oreScanRadius));
-        reachDisplayLimit = clamp(reachDisplayLimit, 2.0D, 12.0D);
     }
 
     private static double clamp(double value, double minimum, double maximum) {
