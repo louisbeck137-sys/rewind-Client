@@ -8,7 +8,7 @@ import net.minecraft.text.Text;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Solo Cheats", "Performance"
+            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Host Cheats", "Performance"
     };
 
     private int selectedTab;
@@ -141,7 +141,8 @@ public final class RewindScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         return client.isInSingleplayer()
                 && client.getServer() != null
-                && client.getServer().getPlayerManager().getPlayerList().size() == 1;
+                && client.player != null
+                && client.getServer().isHost(client.player.getGameProfile());
     }
 
     @Override
@@ -153,7 +154,7 @@ public final class RewindScreen extends Screen {
         context.drawTextWithShadow(textRenderer, Text.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer, Text.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF);
 
-        String serverStatus = isSoloWorldActive() ? "SOLO WORLD ACTIVE" : "LOCKED — SOLO WORLD ONLY";
+        String serverStatus = isSoloWorldActive() ? "HOST WORLD ACTIVE — LAN SUPPORTED" : "LOCKED — OPEN YOUR OWN WORLD";
         int serverStatusColor = isSoloWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
         context.drawTextWithShadow(textRenderer, Text.literal(serverStatus), contentX, 65, serverStatusColor);
         context.drawTextWithShadow(textRenderer, Text.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585);
@@ -161,9 +162,9 @@ public final class RewindScreen extends Screen {
         if (selectedTab == 3) {
             context.drawTextWithShadow(textRenderer, Text.literal("Scans blocks in currently loaded chunks."), contentX, height - 42, 0xFFAAAAAA);
         } else if (selectedTab == 0) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Server-backed movement cheats are solo-only."), contentX, firstRowY + 150, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Host-only movement features work in solo and Open to LAN worlds."), contentX, firstRowY + 150, 0xFFAAAAAA);
         } else if (selectedTab == 5) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Changes local player attributes, not Hardcore world settings."), contentX, firstRowY + 58, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Only your host player is modified. Friends remain unaffected."), contentX, firstRowY + 58, 0xFFAAAAAA);
         }
 
         super.render(context, mouseX, mouseY, delta);
