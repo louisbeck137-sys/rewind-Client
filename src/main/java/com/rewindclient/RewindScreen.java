@@ -1,5 +1,6 @@
 package com.rewindclient;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -7,7 +8,7 @@ import net.minecraft.text.Text;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Performance"
+            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Solo Cheats", "Performance"
     };
 
     private int selectedTab;
@@ -46,7 +47,8 @@ public final class RewindScreen extends Screen {
             case 2 -> buildEsp();
             case 3 -> buildXray();
             case 4 -> buildHud();
-            case 5 -> buildPerformance();
+            case 5 -> buildSoloCheats();
+            case 6 -> buildPerformance();
             default -> selectedTab = 0;
         }
     }
@@ -59,7 +61,7 @@ public final class RewindScreen extends Screen {
             RewindClient.CONFIG.flySpeed = next(RewindClient.CONFIG.flySpeed, new double[]{0.10D, 0.20D, 0.30D, 0.45D, 0.65D, 0.85D});
         }, 3);
         addAction("Speed multiplier: " + String.format("%.2fx", RewindClient.CONFIG.speedMultiplier), () -> {
-            RewindClient.CONFIG.speedMultiplier = next(RewindClient.CONFIG.speedMultiplier, new double[]{1.25D, 1.5D, 2.0D, 3.0D, 4.0D, 5.0D});
+            RewindClient.CONFIG.speedMultiplier = next(RewindClient.CONFIG.speedMultiplier, new double[]{1.25D, 1.5D, 2.0D, 3.0D, 4.0D, 5.0D, 10.0D, 15.0D, 20.0D});
         }, 4);
     }
 
@@ -92,6 +94,13 @@ public final class RewindScreen extends Screen {
     private void buildHud() {
         addToggle("Show FPS", RewindClient.CONFIG.showFps, () -> RewindClient.CONFIG.showFps = !RewindClient.CONFIG.showFps, 0);
         addToggle("Show coordinates", RewindClient.CONFIG.showCoordinates, () -> RewindClient.CONFIG.showCoordinates = !RewindClient.CONFIG.showCoordinates, 1);
+    }
+
+    private void buildSoloCheats() {
+        addToggle("Reach", RewindClient.CONFIG.reach, () -> RewindClient.CONFIG.reach = !RewindClient.CONFIG.reach, 0);
+        addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
+            RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
+        }, 1);
     }
 
     private void buildPerformance() {
@@ -128,6 +137,13 @@ public final class RewindScreen extends Screen {
         return values[0];
     }
 
+    private static boolean isSoloWorldActive() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.isInSingleplayer()
+                && client.getServer() != null
+                && client.getServer().getPlayerManager().getPlayerList().size() == 1;
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0xF20A0A0A);
@@ -136,12 +152,18 @@ public final class RewindScreen extends Screen {
         context.fill(panelLeft - 8, 18, width - panelLeft + 8, 48, 0xFF181818);
         context.drawTextWithShadow(textRenderer, Text.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer, Text.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF);
+
+        String serverStatus = isSoloWorldActive() ? "SOLO WORLD ACTIVE" : "LOCKED — SOLO WORLD ONLY";
+        int serverStatusColor = isSoloWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
+        context.drawTextWithShadow(textRenderer, Text.literal(serverStatus), contentX, 65, serverStatusColor);
         context.drawTextWithShadow(textRenderer, Text.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585);
 
         if (selectedTab == 3) {
             context.drawTextWithShadow(textRenderer, Text.literal("Scans blocks in currently loaded chunks."), contentX, height - 42, 0xFFAAAAAA);
         } else if (selectedTab == 0) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Local movement changes may be rejected by servers."), contentX, firstRowY + 150, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Server-backed movement cheats are solo-only."), contentX, firstRowY + 150, 0xFFAAAAAA);
+        } else if (selectedTab == 5) {
+            context.drawTextWithShadow(textRenderer, Text.literal("Changes local player attributes, not Hardcore world settings."), contentX, firstRowY + 58, 0xFFAAAAAA);
         }
 
         super.render(context, mouseX, mouseY, delta);
