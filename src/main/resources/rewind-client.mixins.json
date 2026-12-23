@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.rewindclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkRenderDispatcherMixin",
+    "WorldRendererMixin",
+    "GameRendererMixin"
+  ],
+  "client": [
+    "ChunkRenderDispatcherMixin",
+    "WorldRendererMixin",
+    "GameRendererMixin"
+  ]
+}

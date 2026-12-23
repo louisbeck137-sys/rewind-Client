@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "rewind-client",
+  "version": "1.0.0",
+  "name": "Rewind Client",
+  "description": "Performance-focused Fabric mod for Minecraft",
+  "authors": ["Rewind"],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/rewind-client/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.rewindclient.RewindClient"
+    ]
+  },
+  "mixins": [
+    "rewind-client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
