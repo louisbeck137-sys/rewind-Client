@@ -16,6 +16,7 @@ public final class RewindConfig {
     public boolean fly = false;
     public boolean noFall = false;
     public boolean speed = false;
+    public boolean reach = false;
     public boolean fullbright = false;
     public boolean playerEsp = false;
     public boolean mobEsp = false;
@@ -26,6 +27,7 @@ public final class RewindConfig {
 
     public double flySpeed = 0.25D;
     public double speedMultiplier = 1.5D;
+    public double reachDistance = 6.0D;
     public int oreScanRadius = 12;
 
     public boolean oreDiamonds = true;
@@ -58,7 +60,9 @@ public final class RewindConfig {
             System.err.println("[Rewind Client] Could not load config: " + exception.getMessage());
         }
 
-        return new RewindConfig();
+        RewindConfig config = new RewindConfig();
+        config.normalize();
+        return config;
     }
 
     public void save() {
@@ -72,7 +76,8 @@ public final class RewindConfig {
 
     private void normalize() {
         flySpeed = clamp(flySpeed, 0.05D, 1.0D);
-        speedMultiplier = clamp(speedMultiplier, 1.0D, 5.0D);
+        speedMultiplier = clamp(speedMultiplier, 1.0D, 20.0D);
+        reachDistance = clamp(reachDistance, 4.5D, 32.0D);
         oreScanRadius = Math.max(4, Math.min(24, oreScanRadius));
     }
 
