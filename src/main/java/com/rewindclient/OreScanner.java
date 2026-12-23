@@ -26,7 +26,7 @@ public final class OreScanner {
             return;
         }
 
-        ticksUntilScan = 20;
+        ticksUntilScan = 40;
         scan(client);
     }
 
