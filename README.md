@@ -58,4 +58,8 @@ The mod does not change the world's Hardcore setting or switch the player to Cre
 
 ## Compatibility
 
-This release line targets Minecraft **1.21.4** and uses Fabric. The separate legacy Minecraft 1.0.0 build uses a different modding system.
+This release line targets Minecraft **1.21.4** and uses Fabric.
+
+## Minecraft 1.0.0 status
+
+There is no Minecraft 1.0.0 JAR in this release line yet. Minecraft 1.0.0 predates the integrated singleplayer server and Open to LAN, which arrived in 1.3.1. A multiplayer build for 1.0.0 therefore needs separate client and dedicated-server support, using the period-correct ModLoader and ModLoaderMP APIs. A client-only port would not make server-authoritative gameplay features work correctly for friends.
