@@ -34,12 +34,13 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean build
+          echo "MOD_VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: rewind-client-minecraft-1.21.4
-          path: build/libs/rewind-client-1.1.0.jar
+          path: build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
           if-no-files-found: error
           retention-days: 30
 
@@ -48,7 +49,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mc-1.21.4
-          files: build/libs/rewind-client-1.1.0.jar
+          files: build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
