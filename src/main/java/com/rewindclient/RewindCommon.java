@@ -2,7 +2,7 @@ package com.rewindclient;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
@@ -24,7 +24,7 @@ public final class RewindCommon implements ModInitializer {
     @Override
     public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(RewindCommon::onServerTick);
-        ServerPlayerEvents.LEAVE.register(RewindCommon::onPlayerLeave);
+        ServerLifecycleEvents.SERVER_STOPPING.register(RewindCommon::onServerStopping);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(RewindCommon::allowDamage);
 
         System.out.println("[REWIND CLIENT] Singleplayer gameplay hooks initialized.");
@@ -226,11 +226,14 @@ public final class RewindCommon implements ModInitializer {
         }
     }
 
-    private static void onPlayerLeave(ServerPlayerEntity player) {
-        PlayerState state = PLAYER_STATES.remove(player.getUuid());
-        if (state != null) {
-            restore(player, state);
+    private static void onServerStopping(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            PlayerState state = PLAYER_STATES.remove(player.getUuid());
+            if (state != null) {
+                restore(player, state);
+            }
         }
+        PLAYER_STATES.clear();
     }
 
     private static final class PlayerState {
