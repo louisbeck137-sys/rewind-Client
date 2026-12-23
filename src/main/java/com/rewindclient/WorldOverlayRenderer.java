@@ -5,7 +5,6 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
@@ -19,7 +18,7 @@ public final class WorldOverlayRenderer {
 
     public static void render(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || context.matrixStack() == null || context.consumers() == null) {
+        if (client.player == null || client.world == null || context.consumers() == null) {
             return;
         }
 
@@ -28,13 +27,9 @@ public final class WorldOverlayRenderer {
             return;
         }
 
-        MatrixStack matrices = context.matrixStack();
         VertexConsumerProvider consumers = context.consumers();
         VertexConsumer lines = consumers.getBuffer(RenderLayer.getLines());
         Vec3d camera = context.camera().getPos();
-
-        matrices.push();
-        matrices.translate(-camera.x, -camera.y, -camera.z);
 
         if (config.playerEsp) {
             for (PlayerEntity target : client.world.getPlayers()) {
@@ -45,8 +40,7 @@ public final class WorldOverlayRenderer {
                     continue;
                 }
 
-                Box box = target.getBoundingBox().expand(0.035D);
-                WorldRenderer.drawBox(matrices, lines, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0.20F, 0.72F, 1.0F, 0.95F);
+                drawBox(lines, target.getBoundingBox().expand(0.035D), camera, 0.20F, 0.72F, 1.0F, 0.95F);
             }
         }
 
@@ -59,11 +53,32 @@ public final class WorldOverlayRenderer {
             );
 
             for (LivingEntity entity : entities) {
-                Box box = entity.getBoundingBox().expand(0.025D);
-                WorldRenderer.drawBox(matrices, lines, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 1.0F, 0.58F, 0.16F, 0.95F);
+                drawBox(lines, entity.getBoundingBox().expand(0.025D), camera, 1.0F, 0.58F, 0.16F, 0.95F);
             }
         }
+    }
 
-        matrices.pop();
+    private static void drawBox(
+            VertexConsumer lines,
+            Box box,
+            Vec3d camera,
+            float red,
+            float green,
+            float blue,
+            float alpha
+    ) {
+        WorldRenderer.drawBox(
+                lines,
+                box.minX - camera.x,
+                box.minY - camera.y,
+                box.minZ - camera.z,
+                box.maxX - camera.x,
+                box.maxY - camera.y,
+                box.maxZ - camera.z,
+                red,
+                green,
+                blue,
+                alpha
+        );
     }
 }
