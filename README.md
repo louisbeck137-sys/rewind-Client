@@ -33,14 +33,14 @@ Build:
 Output:
 
 ```
-build/libs/rewind-client-1.2.0.jar
+build/libs/rewind-client-1.3.0.jar
 ```
 
 ## Install
 
 1. Install Fabric Loader for Minecraft 1.21.4.
 2. Install Fabric API for Minecraft 1.21.4.
-3. Put `rewind-client-1.2.0.jar` in the Minecraft `mods` folder.
+3. Put `rewind-client-1.3.0.jar` in the Minecraft `mods` folder.
 4. Launch the Fabric 1.21.4 profile.
 
 ## Using host gameplay features with friends
