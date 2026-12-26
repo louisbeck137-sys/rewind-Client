@@ -92,7 +92,6 @@ public final class RewindClient implements ClientModInitializer {
         WorldBlockScanner.tick(client);
 
         if (!isHostWorldActive(client)) {
-            combatCooldown = 0;
             scaffoldCooldown = 0;
             return;
         }
