@@ -16,7 +16,7 @@ public final class WorldOverlayRenderer {
 
     public static void render() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.level == null || client.options.hideGui) {
+        if (client.player == null || client.level == null || client.gui.hud.isHidden()) {
             return;
         }
 

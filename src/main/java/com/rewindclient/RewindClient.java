@@ -19,6 +19,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -61,10 +62,10 @@ public final class RewindClient implements ClientModInitializer {
 
     private static void onClientTick(Minecraft client) {
         while (openMenuKey.consumeClick()) {
-            if (client.screen == null) {
-                client.setScreen(new RewindScreen());
-            } else if (client.screen instanceof RewindScreen) {
-                client.setScreen(null);
+            if (client.gui.screen() == null) {
+                client.gui.setScreen(new RewindScreen());
+            } else if (client.gui.screen() instanceof RewindScreen) {
+                client.gui.setScreen(null);
             }
         }
 
@@ -143,12 +144,12 @@ public final class RewindClient implements ClientModInitializer {
         }
 
         var inventory = player.getInventory();
-        if (!(inventory.getItem(inventory.selected).getItem() instanceof BlockItem)) {
+        if (!(inventory.getItem(inventory.getSelectedSlot()).getItem() instanceof BlockItem)) {
             boolean foundBlock = false;
             for (int slot = 0; slot < 9; slot++) {
                 ItemStack stack = inventory.getItem(slot);
                 if (!stack.isEmpty() && stack.getItem() instanceof BlockItem) {
-                    inventory.selected = slot;
+                    inventory.setSelectedSlot(slot);
                     foundBlock = true;
                     break;
                 }
@@ -173,7 +174,7 @@ public final class RewindClient implements ClientModInitializer {
             );
             BlockHitResult hit = new BlockHitResult(hitPosition, face, neighborPos, false);
             client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-            player.swing(InteractionHand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             scaffoldCooldown = 4;
             return;
         }
@@ -183,7 +184,7 @@ public final class RewindClient implements ClientModInitializer {
 
     private static void renderHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.level == null || client.options.hideGui) {
+        if (client.player == null || client.level == null || client.gui.hud.isHidden()) {
             return;
         }
 

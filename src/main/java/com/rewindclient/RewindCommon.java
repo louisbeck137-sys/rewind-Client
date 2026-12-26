@@ -60,7 +60,7 @@ public final class RewindCommon implements ModInitializer {
             return true;
         }
 
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null || !server.isSingleplayerOwner(player.nameAndId())) {
             return true;
         }
