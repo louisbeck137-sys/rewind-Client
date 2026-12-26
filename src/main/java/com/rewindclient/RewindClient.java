@@ -1,152 +1,126 @@
 package com.rewindclient;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MOD_ID);
     public static final RewindConfig CONFIG = RewindCommon.CONFIG;
 
-    private static KeyBinding openMenuKey;
-    private static Double originalGamma;
+    private static KeyMapping openMenuKey;
     private static boolean ownsNightVision;
     private static int scaffoldCooldown;
 
     @Override
     public void onInitializeClient() {
-        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath(MOD_ID, "main")
+        );
+        openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.rewind-client.open_menu",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_R,
-                "category.rewind-client"
+                InputConstants.KEY_R,
+                category
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(RewindClient::onClientTick);
-        WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
-        HudRenderCallback.EVENT.register(RewindClient::renderHud);
+        LevelRenderEvents.BEFORE_GIZMOS.register(context -> WorldOverlayRenderer.render());
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
+                RewindClient::renderHud
+        );
 
-        LOGGER.info("REWIND CLIENT 1.5.0 initialized for Minecraft 1.21.4");
+        LOGGER.info("REWIND CLIENT 2.0.0 initialized for Minecraft 26.4.1");
     }
 
-    public static boolean isHostWorldActive(MinecraftClient client) {
+    public static boolean isHostWorldActive(Minecraft client) {
         return client != null
-                && client.isInSingleplayer()
-                && client.getServer() != null
                 && client.player != null
-                && client.getServer().isHost(client.player.getGameProfile());
+                && client.getSingleplayerServer() != null;
     }
 
-    private static void onClientTick(MinecraftClient client) {
-        while (openMenuKey.wasPressed()) {
-            if (client.currentScreen == null) {
+    private static void onClientTick(Minecraft client) {
+        while (openMenuKey.consumeClick()) {
+            if (client.screen == null) {
                 client.setScreen(new RewindScreen());
-            } else if (client.currentScreen instanceof RewindScreen) {
+            } else if (client.screen instanceof RewindScreen) {
                 client.setScreen(null);
             }
         }
 
-        if (client.player == null || client.world == null) {
+        if (client.player == null || client.level == null) {
             WorldBlockScanner.clear();
             scaffoldCooldown = 0;
-            if (originalGamma != null && !CONFIG.fullbright) {
-                client.options.getGamma().setValue(originalGamma);
-                originalGamma = null;
-                ownsNightVision = false;
-            }
+            ownsNightVision = false;
             return;
         }
 
-        ClientPlayerEntity player = client.player;
+        LocalPlayer player = client.player;
 
         if (CONFIG.fullbright) {
-            applyFullbright(client, player);
+            applyFullbright(player);
         } else {
-            removeFullbright(client, player);
+            removeFullbright(player);
         }
 
         WorldBlockScanner.tick(client);
 
-        if (!isHostWorldActive(client)) {
+        if (!isHostWorldActive(client) || !CONFIG.scaffold) {
             scaffoldCooldown = 0;
             return;
         }
 
-        if (CONFIG.spider) {
-            applySpider(player);
-        }
-
-        if (CONFIG.scaffold) {
-            applyScaffold(client, player);
-        } else {
-            scaffoldCooldown = 0;
-        }
-
+        applyScaffold(client, player);
     }
 
-    private static void applyFullbright(MinecraftClient client, PlayerEntity player) {
-        if (originalGamma == null) {
-            originalGamma = client.options.getGamma().getValue();
-        }
-        client.options.getGamma().setValue(1.0D);
-
-        if (!player.hasStatusEffect(StatusEffects.NIGHT_VISION)) {
-            player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 240, 0, true, false, false));
+    private static void applyFullbright(LocalPlayer player) {
+        if (!player.hasEffect(MobEffects.NIGHT_VISION)) {
+            player.addEffect(new MobEffectInstance(
+                    MobEffects.NIGHT_VISION, 240, 0, true, false, false
+            ));
             ownsNightVision = true;
-        } else if (ownsNightVision) {
-            StatusEffectInstance effect = player.getStatusEffect(StatusEffects.NIGHT_VISION);
+            return;
+        }
+
+        if (ownsNightVision) {
+            MobEffectInstance effect = player.getEffect(MobEffects.NIGHT_VISION);
             if (effect == null || effect.getDuration() < 60) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 240, 0, true, false, false));
+                player.addEffect(new MobEffectInstance(
+                        MobEffects.NIGHT_VISION, 240, 0, true, false, false
+                ));
             }
         }
     }
 
-    private static void removeFullbright(MinecraftClient client, PlayerEntity player) {
-        if (originalGamma != null) {
-            client.options.getGamma().setValue(originalGamma);
-            originalGamma = null;
-        }
+    private static void removeFullbright(LocalPlayer player) {
         if (ownsNightVision) {
-            player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+            player.removeEffect(MobEffects.NIGHT_VISION);
             ownsNightVision = false;
         }
     }
 
-    private static void applySpider(PlayerEntity player) {
-        if (player.horizontalCollision && !player.isOnGround()) {
-            Vec3d velocity = player.getVelocity();
-            if (velocity.y < 0.20D) {
-                player.setVelocity(velocity.x, 0.20D, velocity.z);
-            }
-        }
-    }
-
-    private static void applyScaffold(MinecraftClient client, ClientPlayerEntity player) {
-        if (client.interactionManager == null) {
+    private static void applyScaffold(Minecraft client, LocalPlayer player) {
+        if (client.gameMode == null || client.level == null) {
             return;
         }
 
@@ -155,21 +129,26 @@ public final class RewindClient implements ClientModInitializer {
             return;
         }
 
-        if (Math.abs(player.forwardSpeed) + Math.abs(player.sidewaysSpeed) < 0.01F) {
+        boolean moving = client.options.keyUp.isDown()
+                || client.options.keyDown.isDown()
+                || client.options.keyLeft.isDown()
+                || client.options.keyRight.isDown();
+        if (!moving) {
             return;
         }
 
-        BlockPos placePos = player.getBlockPos().down();
-        if (!client.world.getBlockState(placePos).isAir()) {
+        BlockPos placePos = player.blockPosition().below();
+        if (!client.level.getBlockState(placePos).isAir()) {
             return;
         }
 
-        if (!(player.getInventory().getStack(player.getInventory().selectedSlot).getItem() instanceof BlockItem)) {
+        var inventory = player.getInventory();
+        if (!(inventory.getItem(inventory.selected).getItem() instanceof BlockItem)) {
             boolean foundBlock = false;
             for (int slot = 0; slot < 9; slot++) {
-                ItemStack stack = player.getInventory().getStack(slot);
+                ItemStack stack = inventory.getItem(slot);
                 if (!stack.isEmpty() && stack.getItem() instanceof BlockItem) {
-                    player.getInventory().selectedSlot = slot;
+                    inventory.selected = slot;
                     foundBlock = true;
                     break;
                 }
@@ -180,21 +159,21 @@ public final class RewindClient implements ClientModInitializer {
         }
 
         for (Direction direction : Direction.values()) {
-            BlockPos neighborPos = placePos.offset(direction);
-            BlockState neighborState = client.world.getBlockState(neighborPos);
-            if (neighborState.isAir() || !neighborState.isSolidBlock(client.world, neighborPos)) {
+            BlockPos neighborPos = placePos.relative(direction);
+            BlockState neighborState = client.level.getBlockState(neighborPos);
+            if (neighborState.isAir() || neighborState.getCollisionShape(client.level, neighborPos).isEmpty()) {
                 continue;
             }
 
             Direction face = direction.getOpposite();
-            Vec3d hitPosition = Vec3d.ofCenter(neighborPos).add(
-                    face.getOffsetX() * 0.5D,
-                    face.getOffsetY() * 0.5D,
-                    face.getOffsetZ() * 0.5D
+            Vec3 hitPosition = Vec3.atCenterOf(neighborPos).add(
+                    face.getStepX() * 0.5D,
+                    face.getStepY() * 0.5D,
+                    face.getStepZ() * 0.5D
             );
             BlockHitResult hit = new BlockHitResult(hitPosition, face, neighborPos, false);
-            client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
-            player.swingHand(Hand.MAIN_HAND);
+            client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            player.swing(InteractionHand.MAIN_HAND);
             scaffoldCooldown = 4;
             return;
         }
@@ -202,33 +181,36 @@ public final class RewindClient implements ClientModInitializer {
         scaffoldCooldown = 2;
     }
 
-    private static void renderHud(net.minecraft.client.gui.DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || client.options.hudHidden) {
+    private static void renderHud(GuiGraphicsExtractor graphics) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null || client.options.hideGui) {
             return;
         }
 
         int lineCount = 0;
-        if (CONFIG.showFps) lineCount++;
-        if (CONFIG.showCoordinates) lineCount++;
-
+        if (CONFIG.showFps) {
+            lineCount++;
+        }
+        if (CONFIG.showCoordinates) {
+            lineCount++;
+        }
         if (lineCount == 0) {
             return;
         }
 
         int panelHeight = 8 + lineCount * 12;
-        context.fill(6, 6, 210, panelHeight, 0x88000000);
+        graphics.fill(6, 6, 210, panelHeight, 0x88000000);
 
         int y = 10;
         if (CONFIG.showFps) {
-            context.drawTextWithShadow(client.textRenderer, Text.literal("FPS  " + client.getCurrentFps()), 12, y, 0xFFFFFFFF);
+            graphics.text(client.font, Component.literal("FPS  " + client.getFps()), 12, y, 0xFFFFFFFF, true);
             y += 12;
         }
 
         if (CONFIG.showCoordinates) {
-            BlockPos pos = client.player.getBlockPos();
+            BlockPos pos = client.player.blockPosition();
             String coordinates = "XYZ  " + pos.getX() + "  " + pos.getY() + "  " + pos.getZ();
-            context.drawTextWithShadow(client.textRenderer, Text.literal(coordinates), 12, y, 0xFFB8B8B8);
+            graphics.text(client.font, Component.literal(coordinates), 12, y, 0xFFB8B8B8, true);
         }
     }
 }

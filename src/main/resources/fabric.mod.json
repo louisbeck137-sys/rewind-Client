@@ -3,7 +3,7 @@
   "id": "rewind-client",
   "version": "${version}",
   "name": "REWIND CLIENT",
-  "description": "A host-only Minecraft client with movement, visual, ESP, and gameplay options for Minecraft 1.21.4.",
+  "description": "A modular Fabric client for Minecraft 26.4.1 with movement, visual, ESP, HUD, and integrated-world host options.",
   "authors": [
     "Rewind"
   ],
@@ -18,14 +18,9 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.16.14",
-    "minecraft": "~1.21.4",
-    "java": ">=21",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
     "fabric-api": "*"
-  },
-  "suggests": {
-    "sodium": "*",
-    "sodium-extra": "*",
-    "distanthorizons": "*"
   }
 }

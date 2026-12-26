@@ -1,10 +1,10 @@
 package com.rewindclient;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
@@ -17,7 +17,7 @@ public final class RewindScreen extends Screen {
     private int firstRowY;
 
     public RewindScreen() {
-        super(Text.literal("REWIND CLIENT"));
+        super(Component.literal("REWIND CLIENT"));
     }
 
     @Override
@@ -26,7 +26,7 @@ public final class RewindScreen extends Screen {
     }
 
     private void rebuildButtons() {
-        clearChildren();
+        clearWidgets();
 
         int panelLeft = Math.max(12, (width - 570) / 2);
         contentX = panelLeft + 156;
@@ -35,10 +35,10 @@ public final class RewindScreen extends Screen {
 
         for (int i = 0; i < TABS.length; i++) {
             final int tab = i;
-            addDrawableChild(ButtonWidget.builder(Text.literal(TABS[i]), button -> {
+            addRenderableWidget(Button.builder(Component.literal(TABS[i]), button -> {
                 selectedTab = tab;
                 rebuildButtons();
-            }).dimensions(panelLeft, 72 + i * 27, 140, 22).build());
+            }).bounds(panelLeft, 72 + i * 27, 140, 22).build());
         }
 
         switch (selectedTab) {
@@ -84,8 +84,8 @@ public final class RewindScreen extends Screen {
         addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
             RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
         }, 1);
-        addToggle("Scaffold", RewindClient.CONFIG.scaffold, () -> RewindClient.CONFIG.scaffold = !RewindClient.CONFIG.scaffold, 3);
         addToggle("Spider", RewindClient.CONFIG.spider, () -> RewindClient.CONFIG.spider = !RewindClient.CONFIG.spider, 2);
+        addToggle("Scaffold", RewindClient.CONFIG.scaffold, () -> RewindClient.CONFIG.scaffold = !RewindClient.CONFIG.scaffold, 3);
     }
 
     private void addToggle(String label, boolean enabled, Runnable action, int row) {
@@ -93,11 +93,11 @@ public final class RewindScreen extends Screen {
     }
 
     private void addAction(String label, Runnable action, int row) {
-        addDrawableChild(ButtonWidget.builder(Text.literal(label), button -> {
+        addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             RewindClient.CONFIG.save();
             rebuildButtons();
-        }).dimensions(contentX, firstRowY + row * 25, contentWidth, 21).build());
+        }).bounds(contentX, firstRowY + row * 25, contentWidth, 21).build());
     }
 
     private static double next(double current, double[] values) {
@@ -110,36 +110,37 @@ public final class RewindScreen extends Screen {
     }
 
     private static boolean isHostWorldActive() {
-        return RewindClient.isHostWorldActive(MinecraftClient.getInstance());
+        Minecraft client = Minecraft.getInstance();
+        return RewindClient.isHostWorldActive(client);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xF20A0A0A);
-        int panelLeft = Math.max(12, (width - 570) / 2);
-        context.fill(panelLeft - 8, 18, width - panelLeft + 8, height - 18, 0xFF111111);
-        context.fill(panelLeft - 8, 18, width - panelLeft + 8, 48, 0xFF181818);
-        context.drawTextWithShadow(textRenderer, Text.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF);
-        context.drawTextWithShadow(textRenderer, Text.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
-        String serverStatus = isHostWorldActive() ? "HOST WORLD ACTIVE — LAN SUPPORTED" : "LOCKED — OPEN YOUR OWN WORLD";
+        int panelLeft = Math.max(12, (width - 570) / 2);
+        graphics.fill(0, 0, width, height, 0xF20A0A0A);
+        graphics.fill(panelLeft - 8, 18, width - panelLeft + 8, height - 18, 0xFF111111);
+        graphics.fill(panelLeft - 8, 18, width - panelLeft + 8, 48, 0xFF181818);
+        graphics.text(font, Component.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF, true);
+        graphics.text(font, Component.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF, true);
+
+        String serverStatus = isHostWorldActive() ? "HOST WORLD ACTIVE — LAN HOST" : "LOCKED — OPEN YOUR OWN WORLD";
         int serverStatusColor = isHostWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
-        context.drawTextWithShadow(textRenderer, Text.literal(serverStatus), contentX, 65, serverStatusColor);
-        context.drawTextWithShadow(textRenderer, Text.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585);
+        graphics.text(font, Component.literal(serverStatus), contentX, 65, serverStatusColor, true);
+        graphics.text(font, Component.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585, true);
 
         if (selectedTab == 1) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Ore outlines are limited to currently loaded chunks."), contentX, height - 48, 0xFFAAAAAA);
+            graphics.text(font, Component.literal("Ore outlines are limited to loaded chunks."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 4) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Scaffold and Spider affect only your hosted world."), contentX, height - 48, 0xFFAAAAAA);
+            graphics.text(font, Component.literal("Host options affect only your integrated world."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 0) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Movement features affect only your own hosted world."), contentX, height - 48, 0xFFAAAAAA);
+            graphics.text(font, Component.literal("Movement options affect only your integrated world."), contentX, height - 48, 0xFFAAAAAA, true);
         }
-
-        super.render(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

@@ -1,16 +1,12 @@
 package com.rewindclient;
 
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexRendering;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
@@ -18,10 +14,9 @@ public final class WorldOverlayRenderer {
     private WorldOverlayRenderer() {
     }
 
-    public static void render(WorldRenderContext context) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null
-                || context.matrixStack() == null || context.consumers() == null) {
+    public static void render() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null || client.options.hideGui) {
             return;
         }
 
@@ -30,89 +25,43 @@ public final class WorldOverlayRenderer {
             return;
         }
 
-        MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
-        VertexConsumer lines = consumers.getBuffer(RenderLayer.getLines());
-
-        matrices.push();
-        matrices.translate(
-                -context.camera().getPos().x,
-                -context.camera().getPos().y,
-                -context.camera().getPos().z
-        );
-
         if (config.playerEsp) {
-            for (PlayerEntity target : client.world.getPlayers()) {
+            for (Player target : client.level.players()) {
                 if (target == client.player || target.isRemoved() || target.isSpectator()) {
                     continue;
                 }
-                if (target.squaredDistanceTo(client.player) > 64.0D * 64.0D) {
+                if (target.distanceToSqr(client.player) > 64.0D * 64.0D) {
                     continue;
                 }
-
-                VertexRendering.drawBox(
-                        matrices,
-                        lines,
-                        target.getBoundingBox().expand(0.035D),
-                        0.20F,
-                        0.72F,
-                        1.0F,
-                        0.95F
-                );
+                Gizmos.cuboid(target.getBoundingBox().inflate(0.035D), GizmoStyle.stroke(0xF033B8FF));
             }
         }
 
         if (config.mobEsp) {
-            Box searchArea = client.player.getBoundingBox().expand(40.0D);
-            List<LivingEntity> entities = client.world.getEntitiesByClass(
+            AABB searchArea = client.player.getBoundingBox().inflate(40.0D);
+            List<LivingEntity> entities = client.level.getEntitiesOfClass(
                     LivingEntity.class,
                     searchArea,
                     entity -> entity != client.player
-                            && !(entity instanceof PlayerEntity)
+                            && !(entity instanceof Player)
                             && !entity.isRemoved()
             );
 
             for (LivingEntity entity : entities) {
-                VertexRendering.drawBox(
-                        matrices,
-                        lines,
-                        entity.getBoundingBox().expand(0.025D),
-                        1.0F,
-                        0.58F,
-                        0.16F,
-                        0.95F
-                );
+                Gizmos.cuboid(entity.getBoundingBox().inflate(0.025D), GizmoStyle.stroke(0xF0FF9429));
             }
         }
 
         if (config.blockEsp) {
             for (BlockPos pos : WorldBlockScanner.getEspBlocks()) {
-                VertexRendering.drawBox(
-                        matrices,
-                        lines,
-                        new Box(pos).expand(0.025D),
-                        0.35F,
-                        1.0F,
-                        0.45F,
-                        0.95F
-                );
+                Gizmos.cuboid(new AABB(pos).inflate(0.025D), GizmoStyle.stroke(0xF05AFF78));
             }
         }
 
         if (config.xray) {
             for (BlockPos pos : WorldBlockScanner.getXrayBlocks()) {
-                VertexRendering.drawBox(
-                        matrices,
-                        lines,
-                        new Box(pos).expand(0.035D),
-                        0.28F,
-                        0.72F,
-                        1.0F,
-                        1.0F
-                );
+                Gizmos.cuboid(new AABB(pos).inflate(0.035D), GizmoStyle.stroke(0xF04AB6FF));
             }
         }
-
-        matrices.pop();
     }
 }

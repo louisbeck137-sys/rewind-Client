@@ -4,13 +4,14 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Abilities;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -26,20 +27,15 @@ public final class RewindCommon implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(RewindCommon::onServerTick);
         ServerLifecycleEvents.SERVER_STOPPING.register(RewindCommon::onServerStopping);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(RewindCommon::allowDamage);
-
-        System.out.println("[REWIND CLIENT] Integrated-world host gameplay hooks initialized.");
+        System.out.println("[REWIND CLIENT] Host-world hooks initialized.");
     }
 
     private static void onServerTick(MinecraftServer server) {
-        var players = server.getPlayerManager().getPlayerList();
-        boolean hostWorld = server.isSingleplayer();
-
-        for (ServerPlayerEntity player : players) {
-            UUID uuid = player.getUuid();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            UUID uuid = player.getUUID();
             PlayerState state = PLAYER_STATES.get(uuid);
 
-            if (!hostWorld || !server.isHost(player.getGameProfile())
-                    || player.isCreative() || player.isSpectator()) {
+            if (!server.isSingleplayerOwner(player.nameAndId()) || player.isCreative() || player.isSpectator()) {
                 if (state != null) {
                     restore(player, state);
                     PLAYER_STATES.remove(uuid);
@@ -55,28 +51,36 @@ public final class RewindCommon implements ModInitializer {
             applyFlight(player, state);
             applySpeed(player, state);
             applyReach(player, state);
+            applySpider(player);
         }
     }
 
     private static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
-        if (!(entity instanceof ServerPlayerEntity player) || !CONFIG.noFall) {
+        if (!(entity instanceof ServerPlayer player) || !CONFIG.noFall) {
             return true;
         }
 
         MinecraftServer server = player.getServer();
-        if (server == null || !isSoloHost(server, player)) {
+        if (server == null || !server.isSingleplayerOwner(player.nameAndId())) {
             return true;
         }
 
-        return !source.isOf(DamageTypes.FALL);
+        return !source.is(DamageTypes.FALL);
     }
 
-    private static boolean isSoloHost(MinecraftServer server, ServerPlayerEntity player) {
-        return server.isSingleplayer() && server.isHost(player.getGameProfile());
+    private static void applySpider(ServerPlayer player) {
+        if (!CONFIG.spider || !player.horizontalCollision || player.onGround()) {
+            return;
+        }
+
+        var velocity = player.getDeltaMovement();
+        if (velocity.y < 0.20D) {
+            player.setDeltaMovement(velocity.x, 0.20D, velocity.z);
+        }
     }
 
-    private static void applyFlight(ServerPlayerEntity player, PlayerState state) {
-        var abilities = player.getAbilities();
+    private static void applyFlight(ServerPlayer player, PlayerState state) {
+        Abilities abilities = player.getAbilities();
 
         if (!CONFIG.fly) {
             restoreFlight(player, state);
@@ -84,92 +88,91 @@ public final class RewindCommon implements ModInitializer {
         }
 
         if (!state.flightApplied) {
-            state.originalAllowFlying = abilities.allowFlying;
-            state.originalFlySpeed = abilities.getFlySpeed();
+            state.originalMayfly = abilities.mayfly;
+            state.originalFlyingSpeed = abilities.getFlyingSpeed();
             state.flightApplied = true;
         }
 
         boolean changed = false;
-        if (!abilities.allowFlying) {
-            abilities.allowFlying = true;
+        if (!abilities.mayfly) {
+            abilities.mayfly = true;
             changed = true;
         }
 
-        float requestedFlySpeed = (float) CONFIG.flySpeed;
-        if (Math.abs(abilities.getFlySpeed() - requestedFlySpeed) > 0.0001F) {
-            abilities.setFlySpeed(requestedFlySpeed);
+        float requestedSpeed = (float) CONFIG.flySpeed;
+        if (Math.abs(abilities.getFlyingSpeed() - requestedSpeed) > 0.0001F) {
+            abilities.setFlyingSpeed(requestedSpeed);
             changed = true;
         }
 
         if (changed) {
-            player.sendAbilitiesUpdate();
+            player.onUpdateAbilities();
         }
     }
 
-    private static void restoreFlight(ServerPlayerEntity player, PlayerState state) {
+    private static void restoreFlight(ServerPlayer player, PlayerState state) {
         if (!state.flightApplied) {
             return;
         }
 
-        var abilities = player.getAbilities();
+        Abilities abilities = player.getAbilities();
         boolean changed = false;
 
-        if (abilities.allowFlying != state.originalAllowFlying) {
-            abilities.allowFlying = state.originalAllowFlying;
+        if (abilities.mayfly != state.originalMayfly) {
+            abilities.mayfly = state.originalMayfly;
             changed = true;
         }
 
-        if (!state.originalAllowFlying && abilities.flying) {
+        if (!state.originalMayfly && abilities.flying) {
             abilities.flying = false;
             changed = true;
         }
 
-        if (Math.abs(abilities.getFlySpeed() - state.originalFlySpeed) > 0.0001F) {
-            abilities.setFlySpeed(state.originalFlySpeed);
+        if (Math.abs(abilities.getFlyingSpeed() - state.originalFlyingSpeed) > 0.0001F) {
+            abilities.setFlyingSpeed(state.originalFlyingSpeed);
             changed = true;
         }
 
         state.flightApplied = false;
-
         if (changed) {
-            player.sendAbilitiesUpdate();
+            player.onUpdateAbilities();
         }
     }
 
-    private static void applySpeed(ServerPlayerEntity player, PlayerState state) {
-        EntityAttributeInstance attribute = player.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
-        if (attribute == null) {
+    private static void applySpeed(ServerPlayer player, PlayerState state) {
+        AttributeInstance movementSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (movementSpeed == null) {
             return;
         }
 
         if (!CONFIG.speed) {
-            restoreSpeed(attribute, state);
+            restoreSpeed(movementSpeed, state);
             return;
         }
 
         if (!state.speedApplied) {
-            state.originalMovementSpeed = attribute.getBaseValue();
+            state.originalMovementSpeed = movementSpeed.getBaseValue();
             state.speedApplied = true;
         }
 
         double requestedSpeed = state.originalMovementSpeed * CONFIG.speedMultiplier;
-        if (Math.abs(attribute.getBaseValue() - requestedSpeed) > 0.000001D) {
-            attribute.setBaseValue(requestedSpeed);
+        if (Math.abs(movementSpeed.getBaseValue() - requestedSpeed) > 0.000001D) {
+            movementSpeed.setBaseValue(requestedSpeed);
         }
     }
 
-    private static void restoreSpeed(EntityAttributeInstance attribute, PlayerState state) {
+    private static void restoreSpeed(AttributeInstance movementSpeed, PlayerState state) {
         if (!state.speedApplied) {
             return;
         }
 
-        attribute.setBaseValue(state.originalMovementSpeed);
+        movementSpeed.setBaseValue(state.originalMovementSpeed);
         state.speedApplied = false;
     }
 
-    private static void applyReach(ServerPlayerEntity player, PlayerState state) {
-        EntityAttributeInstance blockRange = player.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
-        EntityAttributeInstance entityRange = player.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+    private static void applyReach(ServerPlayer player, PlayerState state) {
+        AttributeInstance blockRange = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        AttributeInstance entityRange = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
 
         if (blockRange == null || entityRange == null) {
             return;
@@ -196,8 +199,8 @@ public final class RewindCommon implements ModInitializer {
     }
 
     private static void restoreReach(
-            EntityAttributeInstance blockRange,
-            EntityAttributeInstance entityRange,
+            AttributeInstance blockRange,
+            AttributeInstance entityRange,
             PlayerState state
     ) {
         if (!state.reachApplied) {
@@ -209,24 +212,24 @@ public final class RewindCommon implements ModInitializer {
         state.reachApplied = false;
     }
 
-    private static void restore(ServerPlayerEntity player, PlayerState state) {
+    private static void restore(ServerPlayer player, PlayerState state) {
         restoreFlight(player, state);
 
-        EntityAttributeInstance movementSpeed = player.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
+        AttributeInstance movementSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (movementSpeed != null) {
             restoreSpeed(movementSpeed, state);
         }
 
-        EntityAttributeInstance blockRange = player.getAttributeInstance(EntityAttributes.BLOCK_INTERACTION_RANGE);
-        EntityAttributeInstance entityRange = player.getAttributeInstance(EntityAttributes.ENTITY_INTERACTION_RANGE);
+        AttributeInstance blockRange = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+        AttributeInstance entityRange = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
         if (blockRange != null && entityRange != null) {
             restoreReach(blockRange, entityRange, state);
         }
     }
 
     private static void onServerStopping(MinecraftServer server) {
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            PlayerState state = PLAYER_STATES.remove(player.getUuid());
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            PlayerState state = PLAYER_STATES.remove(player.getUUID());
             if (state != null) {
                 restore(player, state);
             }
@@ -236,8 +239,8 @@ public final class RewindCommon implements ModInitializer {
 
     private static final class PlayerState {
         private boolean flightApplied;
-        private boolean originalAllowFlying;
-        private float originalFlySpeed;
+        private boolean originalMayfly;
+        private float originalFlyingSpeed;
 
         private boolean speedApplied;
         private double originalMovementSpeed;
