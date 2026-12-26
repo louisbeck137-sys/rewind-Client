@@ -5,19 +5,28 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.CloudRenderMode;
-import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.ParticlesMode;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Comparator;
 
 public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
@@ -27,6 +36,8 @@ public final class RewindClient implements ClientModInitializer {
     private static KeyBinding openMenuKey;
     private static Double originalGamma;
     private static boolean ownsNightVision;
+    private static int combatCooldown;
+    private static int scaffoldCooldown;
 
     @Override
     public void onInitializeClient() {
@@ -41,7 +52,15 @@ public final class RewindClient implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
         HudRenderCallback.EVENT.register(RewindClient::renderHud);
 
-        LOGGER.info("REWIND CLIENT 1.2.0 initialized for Minecraft 1.21.4");
+        LOGGER.info("REWIND CLIENT 1.5.0 initialized for Minecraft 1.21.4");
+    }
+
+    public static boolean isHostWorldActive(MinecraftClient client) {
+        return client != null
+                && client.isInSingleplayer()
+                && client.getServer() != null
+                && client.player != null
+                && client.getServer().isHost(client.player.getGameProfile());
     }
 
     private static void onClientTick(MinecraftClient client) {
@@ -53,9 +72,10 @@ public final class RewindClient implements ClientModInitializer {
             }
         }
 
-        applyPerformancePreset(client);
-
         if (client.player == null || client.world == null) {
+            WorldBlockScanner.clear();
+            combatCooldown = 0;
+            scaffoldCooldown = 0;
             if (originalGamma != null && !CONFIG.fullbright) {
                 client.options.getGamma().setValue(originalGamma);
                 originalGamma = null;
@@ -72,7 +92,29 @@ public final class RewindClient implements ClientModInitializer {
             removeFullbright(client, player);
         }
 
-        OreScanner.tick(client);
+        WorldBlockScanner.tick(client);
+
+        if (!isHostWorldActive(client)) {
+            combatCooldown = 0;
+            scaffoldCooldown = 0;
+            return;
+        }
+
+        if (CONFIG.spider) {
+            applySpider(player);
+        }
+
+        if (CONFIG.scaffold) {
+            applyScaffold(client, player);
+        } else {
+            scaffoldCooldown = 0;
+        }
+
+        if (CONFIG.silentAim || CONFIG.killAura) {
+            applyCombatAutomation(client, player);
+        } else {
+            combatCooldown = 0;
+        }
     }
 
     private static void applyFullbright(MinecraftClient client, PlayerEntity player) {
@@ -103,65 +145,106 @@ public final class RewindClient implements ClientModInitializer {
         }
     }
 
-    private static void applyPerformancePreset(MinecraftClient client) {
-        var options = client.options;
+    private static void applySpider(PlayerEntity player) {
+        if (player.horizontalCollision && !player.isOnGround()) {
+            Vec3d velocity = player.getVelocity();
+            if (velocity.y < 0.20D) {
+                player.setVelocity(velocity.x, 0.20D, velocity.z);
+            }
+        }
+    }
 
-        if (CONFIG.performanceBoost) {
-            if (!CONFIG.hasSavedPerformanceOptions) {
-                CONFIG.savedCloudMode = options.getCloudRenderMode().getValue().name();
-                CONFIG.savedParticlesMode = options.getParticles().getValue().name();
-                CONFIG.savedEntityDistance = options.getEntityDistanceScaling().getValue();
-                CONFIG.savedViewDistance = options.getViewDistance().getValue();
-                CONFIG.savedSimulationDistance = options.getSimulationDistance().getValue();
-                CONFIG.savedBiomeBlendRadius = options.getBiomeBlendRadius().getValue();
-                CONFIG.savedEntityShadows = options.getEntityShadows().getValue();
-                CONFIG.savedGraphicsMode = options.getGraphicsMode().getValue().name();
-                CONFIG.hasSavedPerformanceOptions = true;
-                CONFIG.save();
+    private static void applyScaffold(MinecraftClient client, PlayerEntity player) {
+        if (client.interactionManager == null) {
+            return;
+        }
+
+        if (scaffoldCooldown > 0) {
+            scaffoldCooldown--;
+            return;
+        }
+
+        if (Math.abs(player.forwardSpeed) + Math.abs(player.sidewaysSpeed) < 0.01F) {
+            return;
+        }
+
+        BlockPos placePos = player.getBlockPos().down();
+        if (!client.world.getBlockState(placePos).isAir()) {
+            return;
+        }
+
+        if (!(player.getInventory().getStack(player.getInventory().selectedSlot).getItem() instanceof BlockItem)) {
+            boolean foundBlock = false;
+            for (int slot = 0; slot < 9; slot++) {
+                ItemStack stack = player.getInventory().getStack(slot);
+                if (!stack.isEmpty() && stack.getItem() instanceof BlockItem) {
+                    player.getInventory().selectedSlot = slot;
+                    foundBlock = true;
+                    break;
+                }
+            }
+            if (!foundBlock) {
+                return;
+            }
+        }
+
+        for (Direction direction : Direction.values()) {
+            BlockPos neighborPos = placePos.offset(direction);
+            BlockState neighborState = client.world.getBlockState(neighborPos);
+            if (neighborState.isAir() || !neighborState.isSolidBlock(client.world, neighborPos)) {
+                continue;
             }
 
-            // Reduce the expensive parts of the frame and chunk update workload.
-            options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
-            options.getParticles().setValue(ParticlesMode.MINIMAL);
-            options.getEntityDistanceScaling().setValue(0.35D);
-            options.getViewDistance().setValue(Math.min(CONFIG.savedViewDistance, 6));
-            options.getSimulationDistance().setValue(Math.min(CONFIG.savedSimulationDistance, 4));
-            options.getBiomeBlendRadius().setValue(0);
-            options.getEntityShadows().setValue(false);
-            options.getGraphicsMode().setValue(GraphicsMode.FAST);
+            Direction face = direction.getOpposite();
+            Vec3d hitPosition = Vec3d.ofCenter(neighborPos).add(
+                    face.getOffsetX() * 0.5D,
+                    face.getOffsetY() * 0.5D,
+                    face.getOffsetZ() * 0.5D
+            );
+            BlockHitResult hit = new BlockHitResult(hitPosition, face, neighborPos, false);
+            client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
+            player.swingHand(Hand.MAIN_HAND);
+            scaffoldCooldown = 4;
             return;
         }
 
-        if (!CONFIG.hasSavedPerformanceOptions) {
+        scaffoldCooldown = 2;
+    }
+
+    private static void applyCombatAutomation(MinecraftClient client, PlayerEntity player) {
+        if (combatCooldown > 0) {
+            combatCooldown--;
+        }
+
+        boolean manualAttack = CONFIG.silentAim && client.options.attackKey.isPressed();
+        if (!CONFIG.killAura && !manualAttack) {
+            return;
+        }
+        if (combatCooldown > 0 || client.interactionManager == null
+                || player.getAttackCooldownProgress(0.5F) < 0.90F) {
             return;
         }
 
-        try {
-            options.getCloudRenderMode().setValue(CloudRenderMode.valueOf(CONFIG.savedCloudMode));
-        } catch (IllegalArgumentException ignored) {
-            options.getCloudRenderMode().setValue(CloudRenderMode.FANCY);
+        HostileEntity target = client.world.getEntitiesByClass(
+                        HostileEntity.class,
+                        player.getBoundingBox().expand(4.5D),
+                        entity -> entity.isAlive()
+                                && !entity.isRemoved()
+                                && player.squaredDistanceTo(entity) <= 4.5D * 4.5D
+                                && player.canSee(entity)
+                )
+                .stream()
+                .min(Comparator.comparingDouble(player::squaredDistanceTo))
+                .orElse(null);
+
+        if (target == null) {
+            return;
         }
 
-        try {
-            options.getParticles().setValue(ParticlesMode.valueOf(CONFIG.savedParticlesMode));
-        } catch (IllegalArgumentException ignored) {
-            options.getParticles().setValue(ParticlesMode.ALL);
-        }
-
-        try {
-            options.getGraphicsMode().setValue(GraphicsMode.valueOf(CONFIG.savedGraphicsMode));
-        } catch (IllegalArgumentException ignored) {
-            options.getGraphicsMode().setValue(GraphicsMode.FANCY);
-        }
-
-        options.getEntityDistanceScaling().setValue(CONFIG.savedEntityDistance);
-        options.getViewDistance().setValue(CONFIG.savedViewDistance);
-        options.getSimulationDistance().setValue(CONFIG.savedSimulationDistance);
-        options.getBiomeBlendRadius().setValue(CONFIG.savedBiomeBlendRadius);
-        options.getEntityShadows().setValue(CONFIG.savedEntityShadows);
-
-        CONFIG.hasSavedPerformanceOptions = false;
-        CONFIG.save();
+        // Target selection does not rotate the camera; only hostile mobs are eligible.
+        client.interactionManager.attackEntity(player, target);
+        player.swingHand(Hand.MAIN_HAND);
+        combatCooldown = 8;
     }
 
     private static void renderHud(net.minecraft.client.gui.DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
@@ -173,14 +256,13 @@ public final class RewindClient implements ClientModInitializer {
         int lineCount = 0;
         if (CONFIG.showFps) lineCount++;
         if (CONFIG.showCoordinates) lineCount++;
-        if (CONFIG.oreLocator) lineCount += 7;
 
         if (lineCount == 0) {
             return;
         }
 
         int panelHeight = 8 + lineCount * 12;
-        context.fill(6, 6, 250, panelHeight, 0x88000000);
+        context.fill(6, 6, 210, panelHeight, 0x88000000);
 
         int y = 10;
         if (CONFIG.showFps) {
@@ -189,19 +271,9 @@ public final class RewindClient implements ClientModInitializer {
         }
 
         if (CONFIG.showCoordinates) {
-            var pos = client.player.getBlockPos();
+            BlockPos pos = client.player.getBlockPos();
             String coordinates = "XYZ  " + pos.getX() + "  " + pos.getY() + "  " + pos.getZ();
             context.drawTextWithShadow(client.textRenderer, Text.literal(coordinates), 12, y, 0xFFB8B8B8);
-            y += 12;
-        }
-
-        if (CONFIG.oreLocator) {
-            context.drawTextWithShadow(client.textRenderer, Text.literal("REWIND ORE FINDER"), 12, y, 0xFF55A8FF);
-            y += 12;
-            for (String line : OreScanner.getResults()) {
-                context.drawTextWithShadow(client.textRenderer, Text.literal(line), 12, y, 0xFFB8F28B);
-                y += 12;
-            }
         }
     }
 }
