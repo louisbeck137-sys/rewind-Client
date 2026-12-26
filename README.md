@@ -5,17 +5,35 @@ A modular Fabric client mod for **Minecraft Java 1.21.4**.
 ## Features
 
 - **Menu:** press `R` to open the dark REWIND CLIENT menu.
-- **Host gameplay features:** server-backed Fly, Speed, No Fall, and Reach work for the world owner in solo worlds and integrated **Open to LAN** worlds.
-- **Host-only control:** the integrated server applies movement and damage changes only to the host player. Friends joining the LAN world are not modified. No anti-cheat bypass or stealth behavior is included.
-- **Visuals:** Fullbright.
-- **ESP:** player and mob bounding-box outlines.
-- **Ore locator:** scans blocks in currently loaded chunks and lists selected nearby ores with coordinates.
-- **HUD:** FPS, coordinates, and ore finder output.
-- **FPS performance preset:** switches graphics to Fast, disables clouds and entity shadows, minimizes particles, reduces entity render distance, caps render distance at 6 chunks, caps simulation distance at 4 chunks, and disables biome blending. The preset saves and restores the previous values.
-- **Bundled performance mods:** Sodium, Sodium Extras, and Distant Horizons are included in the separate ready-to-install performance bundle for Minecraft 1.21.4. They remain separate mod JARs rather than being merged into REWIND CLIENT, which preserves their own updates and compatibility checks.
+- **Movement:** Fly, Speed, and No Fall.
+- **Visuals:** Fullbright and X-ray ore outlines.
+- **ESP:** Player boxes, mob boxes, and Block ESP for chests, barrels, ender chests, and spawners.
+- **Host Cheats:** Reach, Silent Aim, Scaffold, Spider, and Kill Aura.
+- **HUD:** FPS and coordinates.
 - **Config:** settings are stored in `config/rewind-client.json`.
 
-The performance preset reduces rendering and simulation workload. Sodium replaces the vanilla renderer and can improve FPS and frame pacing. Sodium Extras adds configurable rendering/performance options. Distant Horizons renders distant terrain as lower-detail LODs; it is optional and can add CPU/GPU/memory load while generating or drawing LODs, so it does not guarantee higher FPS.
+## Host-only behavior
+
+Gameplay automation is restricted to the owner of an integrated singleplayer/Open to LAN world. Dedicated servers and remote multiplayer servers are not supported.
+
+- **Silent Aim:** while the attack key is held, attacks the nearest visible hostile mob within 4.5 blocks without rotating the camera.
+- **Kill Aura:** automatically attacks the nearest visible hostile mob within 4.5 blocks.
+- **Scaffold:** places blocks from the hotbar beneath the moving host player when a valid block face is available.
+- **Spider:** allows the host player to climb when pressing against a wall.
+- **Reach, Fly, Speed, and No Fall:** change only the host player's integrated-server attributes and damage handling.
+- LAN players are not selected by Silent Aim or Kill Aura and are not modified by host-side movement settings. No anti-cheat bypass or stealth behavior is included.
+
+## Visual details
+
+- **X-ray:** outlines selected ore blocks in the nearby loaded area. It does not reveal unexplored chunks or turn every stone block transparent.
+- **Block ESP:** outlines nearby chests, trapped chests, ender chests, barrels, and spawners.
+- Both block overlays scan a bounded area around the player and update periodically.
+
+## Performance mods
+
+Sodium, Sodium Extras, and Distant Horizons are included as separate mod JARs in the ready-to-install performance bundle for Minecraft 1.21.4. They are not merged into REWIND CLIENT. The in-client Performance tab and preset have been removed.
+
+Sodium replaces the vanilla renderer and can improve FPS and frame pacing. Sodium Extras adds configurable rendering/performance options. Distant Horizons renders distant terrain as lower-detail LODs; it is optional and can add CPU/GPU/memory load while generating or drawing LODs, so it does not guarantee higher FPS.
 
 ## Build
 
@@ -34,7 +52,7 @@ Build:
 Outputs:
 
 ```
-build/libs/rewind-client-1.4.0.jar
+build/libs/rewind-client-1.5.0.jar
 build/distributions/rewind-client-performance-1.21.4.zip
 ```
 
@@ -54,13 +72,13 @@ Distant Horizons is optional. Open the Distant Horizons settings button beside t
 1. Install the mod on the PC hosting the world.
 2. Start the world in Survival.
 3. Open the world to LAN.
-4. Open the REWIND CLIENT menu and enable the desired features.
+4. Open the REWIND CLIENT menu and enable the desired host-only features.
 
 The mod changes only the host player's server-side attributes. Friends can join without having the client UI installed; the mod does not add custom network packets. A dedicated server is not supported by this client build.
 
 ## Hardcore
 
-The mod does not change the world's Hardcore setting or switch the player to Creative or Spectator. Fly, Speed, No Fall, and Reach change gameplay rules for the host player, so use them only in worlds where everyone playing agrees.
+The mod does not change the world's Hardcore setting or switch the player to Creative or Spectator. Host gameplay features change gameplay rules for the host player, so use them only in worlds where everyone playing agrees.
 
 ## Compatibility
 
