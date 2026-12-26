@@ -8,7 +8,7 @@ import net.minecraft.text.Text;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "X-ray", "HUD", "Host Cheats", "Performance"
+            "Movement", "Visuals", "ESP", "HUD", "Host Cheats"
     };
 
     private int selectedTab;
@@ -31,7 +31,7 @@ public final class RewindScreen extends Screen {
         int panelLeft = Math.max(12, (width - 570) / 2);
         contentX = panelLeft + 156;
         contentWidth = Math.max(120, Math.min(330, width - contentX - 18));
-        firstRowY = 76;
+        firstRowY = 84;
 
         for (int i = 0; i < TABS.length; i++) {
             final int tab = i;
@@ -45,10 +45,8 @@ public final class RewindScreen extends Screen {
             case 0 -> buildMovement();
             case 1 -> buildVisuals();
             case 2 -> buildEsp();
-            case 3 -> buildXray();
-            case 4 -> buildHud();
-            case 5 -> buildSoloCheats();
-            case 6 -> buildPerformance();
+            case 3 -> buildHud();
+            case 4 -> buildHostCheats();
             default -> selectedTab = 0;
         }
     }
@@ -67,28 +65,13 @@ public final class RewindScreen extends Screen {
 
     private void buildVisuals() {
         addToggle("Fullbright", RewindClient.CONFIG.fullbright, () -> RewindClient.CONFIG.fullbright = !RewindClient.CONFIG.fullbright, 0);
+        addToggle("X-ray ore outlines", RewindClient.CONFIG.xray, () -> RewindClient.CONFIG.xray = !RewindClient.CONFIG.xray, 1);
     }
 
     private void buildEsp() {
         addToggle("Player boxes", RewindClient.CONFIG.playerEsp, () -> RewindClient.CONFIG.playerEsp = !RewindClient.CONFIG.playerEsp, 0);
         addToggle("Mob boxes", RewindClient.CONFIG.mobEsp, () -> RewindClient.CONFIG.mobEsp = !RewindClient.CONFIG.mobEsp, 1);
-    }
-
-    private void buildXray() {
-        addToggle("Ore locator", RewindClient.CONFIG.oreLocator, () -> RewindClient.CONFIG.oreLocator = !RewindClient.CONFIG.oreLocator, 0);
-        addAction("Scan radius: " + RewindClient.CONFIG.oreScanRadius + " blocks", () -> {
-            RewindClient.CONFIG.oreScanRadius = next(RewindClient.CONFIG.oreScanRadius, new int[]{8, 12, 16, 20, 24});
-        }, 1);
-        addToggle("Diamonds", RewindClient.CONFIG.oreDiamonds, () -> RewindClient.CONFIG.oreDiamonds = !RewindClient.CONFIG.oreDiamonds, 2);
-        addToggle("Ancient debris", RewindClient.CONFIG.oreAncientDebris, () -> RewindClient.CONFIG.oreAncientDebris = !RewindClient.CONFIG.oreAncientDebris, 3);
-        addToggle("Emeralds", RewindClient.CONFIG.oreEmeralds, () -> RewindClient.CONFIG.oreEmeralds = !RewindClient.CONFIG.oreEmeralds, 4);
-        addToggle("Gold", RewindClient.CONFIG.oreGold, () -> RewindClient.CONFIG.oreGold = !RewindClient.CONFIG.oreGold, 5);
-        addToggle("Iron", RewindClient.CONFIG.oreIron, () -> RewindClient.CONFIG.oreIron = !RewindClient.CONFIG.oreIron, 6);
-        addToggle("Redstone", RewindClient.CONFIG.oreRedstone, () -> RewindClient.CONFIG.oreRedstone = !RewindClient.CONFIG.oreRedstone, 7);
-        addToggle("Lapis", RewindClient.CONFIG.oreLapis, () -> RewindClient.CONFIG.oreLapis = !RewindClient.CONFIG.oreLapis, 8);
-        addToggle("Copper", RewindClient.CONFIG.oreCopper, () -> RewindClient.CONFIG.oreCopper = !RewindClient.CONFIG.oreCopper, 9);
-        addToggle("Quartz", RewindClient.CONFIG.oreQuartz, () -> RewindClient.CONFIG.oreQuartz = !RewindClient.CONFIG.oreQuartz, 10);
-        addToggle("Coal", RewindClient.CONFIG.oreCoal, () -> RewindClient.CONFIG.oreCoal = !RewindClient.CONFIG.oreCoal, 11);
+        addToggle("Block ESP", RewindClient.CONFIG.blockEsp, () -> RewindClient.CONFIG.blockEsp = !RewindClient.CONFIG.blockEsp, 2);
     }
 
     private void buildHud() {
@@ -96,15 +79,15 @@ public final class RewindScreen extends Screen {
         addToggle("Show coordinates", RewindClient.CONFIG.showCoordinates, () -> RewindClient.CONFIG.showCoordinates = !RewindClient.CONFIG.showCoordinates, 1);
     }
 
-    private void buildSoloCheats() {
+    private void buildHostCheats() {
         addToggle("Reach", RewindClient.CONFIG.reach, () -> RewindClient.CONFIG.reach = !RewindClient.CONFIG.reach, 0);
         addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
             RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
         }, 1);
-    }
-
-    private void buildPerformance() {
-        addToggle("Performance preset", RewindClient.CONFIG.performanceBoost, () -> RewindClient.CONFIG.performanceBoost = !RewindClient.CONFIG.performanceBoost, 0);
+        addToggle("Silent Aim", RewindClient.CONFIG.silentAim, () -> RewindClient.CONFIG.silentAim = !RewindClient.CONFIG.silentAim, 2);
+        addToggle("Scaffold", RewindClient.CONFIG.scaffold, () -> RewindClient.CONFIG.scaffold = !RewindClient.CONFIG.scaffold, 3);
+        addToggle("Spider", RewindClient.CONFIG.spider, () -> RewindClient.CONFIG.spider = !RewindClient.CONFIG.spider, 4);
+        addToggle("Kill Aura", RewindClient.CONFIG.killAura, () -> RewindClient.CONFIG.killAura = !RewindClient.CONFIG.killAura, 5);
     }
 
     private void addToggle(String label, boolean enabled, Runnable action, int row) {
@@ -128,21 +111,8 @@ public final class RewindScreen extends Screen {
         return values[0];
     }
 
-    private static int next(int current, int[] values) {
-        for (int i = 0; i < values.length; i++) {
-            if (values[i] == current) {
-                return values[(i + 1) % values.length];
-            }
-        }
-        return values[0];
-    }
-
-    private static boolean isSoloWorldActive() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        return client.isInSingleplayer()
-                && client.getServer() != null
-                && client.player != null
-                && client.getServer().isHost(client.player.getGameProfile());
+    private static boolean isHostWorldActive() {
+        return RewindClient.isHostWorldActive(MinecraftClient.getInstance());
     }
 
     @Override
@@ -154,17 +124,17 @@ public final class RewindScreen extends Screen {
         context.drawTextWithShadow(textRenderer, Text.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer, Text.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF);
 
-        String serverStatus = isSoloWorldActive() ? "HOST WORLD ACTIVE — LAN SUPPORTED" : "LOCKED — OPEN YOUR OWN WORLD";
-        int serverStatusColor = isSoloWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
+        String serverStatus = isHostWorldActive() ? "HOST WORLD ACTIVE — LAN SUPPORTED" : "LOCKED — OPEN YOUR OWN WORLD";
+        int serverStatusColor = isHostWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
         context.drawTextWithShadow(textRenderer, Text.literal(serverStatus), contentX, 65, serverStatusColor);
         context.drawTextWithShadow(textRenderer, Text.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585);
 
-        if (selectedTab == 3) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Scans blocks in currently loaded chunks."), contentX, height - 42, 0xFFAAAAAA);
+        if (selectedTab == 1) {
+            context.drawTextWithShadow(textRenderer, Text.literal("Ore outlines are limited to currently loaded chunks."), contentX, height - 48, 0xFFAAAAAA);
+        } else if (selectedTab == 4) {
+            context.drawTextWithShadow(textRenderer, Text.literal("Automation targets hostile mobs only. Host player only."), contentX, height - 48, 0xFFAAAAAA);
         } else if (selectedTab == 0) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Host-only movement features work in solo and Open to LAN worlds."), contentX, firstRowY + 150, 0xFFAAAAAA);
-        } else if (selectedTab == 5) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Only your host player is modified. Friends remain unaffected."), contentX, firstRowY + 58, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Movement features affect only your own hosted world."), contentX, height - 48, 0xFFAAAAAA);
         }
 
         super.render(context, mouseX, mouseY, delta);
