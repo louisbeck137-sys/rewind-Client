@@ -71,4 +71,4 @@ build/libs/rewind-client-2.0.0.jar
 
 ## Minecraft 1.21.4
 
-The previous 1.21.4 source remains on the `mc-1.21.4` branch and the earlier GitHub Releases remain available.
+The 1.21.4 source remains on the `mc-1.21.4` branch. Release tags use the Minecraft version, for example `mc-26.4.1`, rather than the mod version.
