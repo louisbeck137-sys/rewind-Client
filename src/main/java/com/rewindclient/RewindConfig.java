@@ -18,38 +18,20 @@ public final class RewindConfig {
     public boolean speed = false;
     public boolean reach = false;
     public boolean fullbright = false;
+    public boolean xray = false;
     public boolean playerEsp = false;
     public boolean mobEsp = false;
-    public boolean oreLocator = false;
+    public boolean blockEsp = false;
+    public boolean silentAim = false;
+    public boolean scaffold = false;
+    public boolean spider = false;
+    public boolean killAura = false;
     public boolean showCoordinates = true;
     public boolean showFps = true;
-    public boolean performanceBoost = false;
 
     public double flySpeed = 0.25D;
     public double speedMultiplier = 1.5D;
     public double reachDistance = 6.0D;
-    public int oreScanRadius = 12;
-
-    public boolean oreDiamonds = true;
-    public boolean oreAncientDebris = true;
-    public boolean oreEmeralds = true;
-    public boolean oreGold = true;
-    public boolean oreIron = true;
-    public boolean oreRedstone = true;
-    public boolean oreLapis = true;
-    public boolean oreCopper = true;
-    public boolean oreQuartz = true;
-    public boolean oreCoal = false;
-
-    public boolean hasSavedPerformanceOptions = false;
-    public String savedCloudMode = "FANCY";
-    public String savedParticlesMode = "ALL";
-    public double savedEntityDistance = 1.0D;
-    public int savedViewDistance = 12;
-    public int savedSimulationDistance = 8;
-    public int savedBiomeBlendRadius = 2;
-    public boolean savedEntityShadows = true;
-    public String savedGraphicsMode = "FANCY";
 
     public static RewindConfig load() {
         try {
@@ -83,7 +65,6 @@ public final class RewindConfig {
         flySpeed = clamp(flySpeed, 0.05D, 1.0D);
         speedMultiplier = clamp(speedMultiplier, 1.0D, 20.0D);
         reachDistance = clamp(reachDistance, 4.5D, 32.0D);
-        oreScanRadius = Math.max(4, Math.min(24, oreScanRadius));
     }
 
     private static double clamp(double value, double minimum, double maximum) {
