@@ -22,10 +22,8 @@ public final class RewindConfig {
     public boolean playerEsp = false;
     public boolean mobEsp = false;
     public boolean blockEsp = false;
-    public boolean silentAim = false;
     public boolean scaffold = false;
     public boolean spider = false;
-    public boolean killAura = false;
     public boolean showCoordinates = true;
     public boolean showFps = true;
 
