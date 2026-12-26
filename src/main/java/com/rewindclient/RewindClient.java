@@ -12,7 +12,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
@@ -27,7 +26,6 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Comparator;
 
 public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
@@ -37,7 +35,6 @@ public final class RewindClient implements ClientModInitializer {
     private static KeyBinding openMenuKey;
     private static Double originalGamma;
     private static boolean ownsNightVision;
-    private static int combatCooldown;
     private static int scaffoldCooldown;
 
     @Override
@@ -75,7 +72,6 @@ public final class RewindClient implements ClientModInitializer {
 
         if (client.player == null || client.world == null) {
             WorldBlockScanner.clear();
-            combatCooldown = 0;
             scaffoldCooldown = 0;
             if (originalGamma != null && !CONFIG.fullbright) {
                 client.options.getGamma().setValue(originalGamma);
@@ -111,11 +107,6 @@ public final class RewindClient implements ClientModInitializer {
             scaffoldCooldown = 0;
         }
 
-        if (CONFIG.silentAim || CONFIG.killAura) {
-            applyCombatAutomation(client, player);
-        } else {
-            combatCooldown = 0;
-        }
     }
 
     private static void applyFullbright(MinecraftClient client, PlayerEntity player) {
@@ -210,42 +201,6 @@ public final class RewindClient implements ClientModInitializer {
         }
 
         scaffoldCooldown = 2;
-    }
-
-    private static void applyCombatAutomation(MinecraftClient client, PlayerEntity player) {
-        if (combatCooldown > 0) {
-            combatCooldown--;
-        }
-
-        boolean manualAttack = CONFIG.silentAim && client.options.attackKey.isPressed();
-        if (!CONFIG.killAura && !manualAttack) {
-            return;
-        }
-        if (combatCooldown > 0 || client.interactionManager == null
-                || player.getAttackCooldownProgress(0.5F) < 0.90F) {
-            return;
-        }
-
-        HostileEntity target = client.world.getEntitiesByClass(
-                        HostileEntity.class,
-                        player.getBoundingBox().expand(4.5D),
-                        entity -> entity.isAlive()
-                                && !entity.isRemoved()
-                                && player.squaredDistanceTo(entity) <= 4.5D * 4.5D
-                                && player.canSee(entity)
-                )
-                .stream()
-                .min(Comparator.comparingDouble(player::squaredDistanceTo))
-                .orElse(null);
-
-        if (target == null) {
-            return;
-        }
-
-        // Target selection does not rotate the camera; only hostile mobs are eligible.
-        client.interactionManager.attackEntity(player, target);
-        player.swingHand(Hand.MAIN_HAND);
-        combatCooldown = 8;
     }
 
     private static void renderHud(net.minecraft.client.gui.DrawContext context, net.minecraft.client.render.RenderTickCounter tickCounter) {
