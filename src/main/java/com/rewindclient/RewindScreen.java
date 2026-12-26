@@ -84,10 +84,8 @@ public final class RewindScreen extends Screen {
         addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
             RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
         }, 1);
-        addToggle("Silent Aim", RewindClient.CONFIG.silentAim, () -> RewindClient.CONFIG.silentAim = !RewindClient.CONFIG.silentAim, 2);
         addToggle("Scaffold", RewindClient.CONFIG.scaffold, () -> RewindClient.CONFIG.scaffold = !RewindClient.CONFIG.scaffold, 3);
-        addToggle("Spider", RewindClient.CONFIG.spider, () -> RewindClient.CONFIG.spider = !RewindClient.CONFIG.spider, 4);
-        addToggle("Kill Aura", RewindClient.CONFIG.killAura, () -> RewindClient.CONFIG.killAura = !RewindClient.CONFIG.killAura, 5);
+        addToggle("Spider", RewindClient.CONFIG.spider, () -> RewindClient.CONFIG.spider = !RewindClient.CONFIG.spider, 2);
     }
 
     private void addToggle(String label, boolean enabled, Runnable action, int row) {
@@ -132,7 +130,7 @@ public final class RewindScreen extends Screen {
         if (selectedTab == 1) {
             context.drawTextWithShadow(textRenderer, Text.literal("Ore outlines are limited to currently loaded chunks."), contentX, height - 48, 0xFFAAAAAA);
         } else if (selectedTab == 4) {
-            context.drawTextWithShadow(textRenderer, Text.literal("Automation targets hostile mobs only. Host player only."), contentX, height - 48, 0xFFAAAAAA);
+            context.drawTextWithShadow(textRenderer, Text.literal("Scaffold and Spider affect only your hosted world."), contentX, height - 48, 0xFFAAAAAA);
         } else if (selectedTab == 0) {
             context.drawTextWithShadow(textRenderer, Text.literal("Movement features affect only your own hosted world."), contentX, height - 48, 0xFFAAAAAA);
         }
