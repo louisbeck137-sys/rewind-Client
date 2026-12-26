@@ -8,7 +8,7 @@ A modular Fabric client mod for **Minecraft Java 1.21.4**.
 - **Movement:** Fly, Speed, and No Fall.
 - **Visuals:** Fullbright and X-ray ore outlines.
 - **ESP:** Player boxes, mob boxes, and Block ESP for chests, barrels, ender chests, and spawners.
-- **Host Cheats:** Reach, Silent Aim, Scaffold, Spider, and Kill Aura.
+- **Host Cheats:** Reach, Scaffold, and Spider.
 - **HUD:** FPS and coordinates.
 - **Config:** settings are stored in `config/rewind-client.json`.
 
@@ -16,12 +16,10 @@ A modular Fabric client mod for **Minecraft Java 1.21.4**.
 
 Gameplay automation is restricted to the owner of an integrated singleplayer/Open to LAN world. Dedicated servers and remote multiplayer servers are not supported.
 
-- **Silent Aim:** while the attack key is held, attacks the nearest visible hostile mob within 4.5 blocks without rotating the camera.
-- **Kill Aura:** automatically attacks the nearest visible hostile mob within 4.5 blocks.
 - **Scaffold:** places blocks from the hotbar beneath the moving host player when a valid block face is available.
 - **Spider:** allows the host player to climb when pressing against a wall.
 - **Reach, Fly, Speed, and No Fall:** change only the host player's integrated-server attributes and damage handling.
-- LAN players are not selected by Silent Aim or Kill Aura and are not modified by host-side movement settings. No anti-cheat bypass or stealth behavior is included.
+- LAN players are not modified by host-side movement settings. No anti-cheat bypass or stealth behavior is included.
 
 ## Visual details
 
