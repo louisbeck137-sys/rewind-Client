@@ -27,11 +27,14 @@ Gameplay automation is restricted to the owner of an integrated singleplayer/Ope
 - **Block ESP:** outlines nearby chests, trapped chests, ender chests, barrels, and spawners.
 - Both block overlays scan a bounded area around the player and update periodically.
 
-## Performance mods
+## Dependencies
 
-Sodium, Sodium Extras, and Distant Horizons are included as separate mod JARs in the ready-to-install performance bundle for Minecraft 1.21.4. They are not merged into REWIND CLIENT. The in-client Performance tab and preset have been removed.
+Install these separately:
+- Fabric Loader 0.16.14 or newer.
+- Fabric API 0.119.4+1.21.4.
+- Java 21.
 
-Sodium replaces the vanilla renderer and can improve FPS and frame pacing. Sodium Extras adds configurable rendering/performance options. Distant Horizons renders distant terrain as lower-detail LODs; it is optional and can add CPU/GPU/memory load while generating or drawing LODs, so it does not guarantee higher FPS.
+REWIND CLIENT is distributed as a standalone JAR. Sodium, Sodium Extras, Distant Horizons, and other performance mods are not bundled.
 
 ## Build
 
@@ -47,23 +50,18 @@ Build:
 ./gradlew --no-daemon clean build
 ```
 
-Outputs:
+Output:
 
 ```
 build/libs/rewind-client-1.5.0.jar
-build/distributions/rewind-client-performance-1.21.4.zip
 ```
 
 ## Install
 
 1. Install Fabric Loader for Minecraft 1.21.4.
-2. Install Fabric API for Minecraft 1.21.4.
-3. For the complete performance setup, extract `rewind-client-performance-1.21.4.zip` into your Minecraft 1.21.4 instance. It contains REWIND CLIENT, Fabric API, Sodium, Sodium Extras, and Distant Horizons in the `mods` folder.
-4. Keep Fabric Loader 0.16.14+ installed and launch the Fabric 1.21.4 profile.
-
-## Distant Horizons on/off
-
-Distant Horizons is optional. Open the Distant Horizons settings button beside the FOV slider in Minecraft Options, then toggle rendering on its main settings page. You can turn it off there without removing the mod. Its extra LOD distance can be configured independently of vanilla render distance.
+2. Install Fabric API 0.119.4+1.21.4.
+3. Copy `rewind-client-1.5.0.jar` into your instance's `mods` folder.
+4. Launch the Fabric 1.21.4 profile.
 
 ## Using host gameplay features with friends
 
@@ -77,6 +75,10 @@ The mod changes only the host player's server-side attributes. Friends can join 
 ## Hardcore
 
 The mod does not change the world's Hardcore setting or switch the player to Creative or Spectator. Host gameplay features change gameplay rules for the host player, so use them only in worlds where everyone playing agrees.
+
+## Releases
+
+Git tags use the Minecraft version, for example `mc-1.21.4`. There is one release per Minecraft version.
 
 ## Compatibility
 
