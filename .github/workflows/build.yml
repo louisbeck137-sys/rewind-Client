@@ -2,6 +2,8 @@ name: Build Minecraft 1.21.4 client
 
 on:
   push:
+    branches:
+      - mc-1.21.4
     tags:
       - 'mc-*'
   pull_request:
@@ -44,15 +46,20 @@ jobs:
           retention-days: 30
 
       - name: Remove stale assets from this Minecraft release
-        if: startsWith(github.ref, 'refs/tags/mc-')
+        if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/mc-1.21.4'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          release_url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            release_tag="${GITHUB_REF_NAME}"
+          else
+            release_tag="mc-1.21.4"
+          fi
+          release_url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}"
           if ! release_json="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "${release_url}" 2>/dev/null)"; then
-            echo "No previous release exists for ${GITHUB_REF_NAME}; a new release will be created."
+            echo "No previous release exists for ${release_tag}; a new release will be created."
             exit 0
           fi
 
@@ -67,10 +74,10 @@ jobs:
           done
 
       - name: Create or update Minecraft-version release
-        if: startsWith(github.ref, 'refs/tags/mc-')
+        if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/mc-1.21.4'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/mc-') && github.ref_name || 'mc-1.21.4' }}
           target_commitish: ${{ github.sha }}
           name: REWIND CLIENT v${{ env.MOD_VERSION }} — Minecraft ${{ env.MC_VERSION }}
           body: |
