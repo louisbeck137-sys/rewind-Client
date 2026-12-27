@@ -46,10 +46,10 @@ jobs:
           retention-days: 30
 
       - name: Create or update Minecraft-version GitHub release
-        if: startsWith(github.ref, 'refs/tags/mc-')
+        if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/mc-') && github.ref_name || format('mc-{0}', env.MC_VERSION) }}
           target_commitish: ${{ github.sha }}
           name: REWIND CLIENT v${{ env.MOD_VERSION }} — Minecraft ${{ env.MC_VERSION }}
           body: |
