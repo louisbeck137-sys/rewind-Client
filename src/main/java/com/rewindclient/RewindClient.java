@@ -54,7 +54,7 @@ public final class RewindClient implements ClientModInitializer {
         LOGGER.info("REWIND CLIENT 2.0.0 initialized for Minecraft 26.4.1");
     }
 
-    public static boolean isHostWorldActive(Minecraft client) {
+    public static boolean isSingleplayerWorldActive(Minecraft client) {
         return client != null
                 && client.player != null
                 && client.getSingleplayerServer() != null;
@@ -86,7 +86,7 @@ public final class RewindClient implements ClientModInitializer {
 
         WorldBlockScanner.tick(client);
 
-        if (!isHostWorldActive(client) || !CONFIG.scaffold) {
+        if (!isSingleplayerWorldActive(client) || !CONFIG.scaffold) {
             scaffoldCooldown = 0;
             return;
         }

@@ -8,13 +8,18 @@ A modular Fabric client mod for **Minecraft Java Edition 26.4.1**.
 - **Movement:** Fly, Speed, and No Fall.
 - **Visuals:** Fullbright and X-ray ore outlines.
 - **ESP:** Player boxes, mob boxes, and Block ESP for chests, barrels, ender chests, and spawners.
-- **Host Cheats:** Reach, Scaffold, and Spider.
+- **Singleplayer:** Reach, Scaffold, and Spider.
 - **HUD:** FPS and coordinates.
 - **Config:** settings are stored in `config/rewind-client.json`.
 
-## Host-only behavior
+## Singleplayer behavior
 
-Gameplay changes are restricted to the owner of an integrated singleplayer/Open to LAN world. Dedicated servers and remote multiplayer servers are not supported.
+Gameplay changes work in a normal offline singleplayer world through Minecraft's integrated server. **You do not need to use Open to LAN.** The mod targets only the local singleplayer owner; dedicated servers and remote multiplayer players are not modified.
+
+- Fly, Speed, Reach, No Fall, Spider, and Scaffold are available in ordinary singleplayer.
+- Scaffold uses the regular Minecraft block-interaction path.
+- Visual features and HUD rendering run on the client.
+- No anti-cheat bypass, stealth mode, packet spoofing, or remote-server manipulation is included.
 
 - Fly, Speed, Reach, No Fall, and Spider are applied by the integrated server to its owner.
 - Scaffold uses the local player's normal block interaction and is enabled only while connected to an integrated singleplayer server.
@@ -66,7 +71,7 @@ build/libs/rewind-client-2.0.0.jar
 
 - Press `R` to open or close the client menu.
 - Settings are saved in `config/rewind-client.json`.
-- Host gameplay options are restricted to an integrated singleplayer host.
+- Singleplayer gameplay options work in an ordinary offline world; opening it to LAN is not required.
 - This build intentionally contains no bundled performance-mod ZIP because those mods are managed separately by the player.
 
 ## Minecraft 1.21.4

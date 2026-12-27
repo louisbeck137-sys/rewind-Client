@@ -27,7 +27,13 @@ public final class RewindCommon implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(RewindCommon::onServerTick);
         ServerLifecycleEvents.SERVER_STOPPING.register(RewindCommon::onServerStopping);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(RewindCommon::allowDamage);
-        System.out.println("[REWIND CLIENT] Host-world hooks initialized.");
+        System.out.println("[REWIND CLIENT] Local singleplayer gameplay hooks initialized.");
+    }
+
+    private static boolean isLocalSingleplayerOwner(MinecraftServer server, ServerPlayer player) {
+        // The integrated server exposes its local owner in ordinary singleplayer.
+        // This does not require the world to be opened to LAN.
+        return server.isSingleplayerOwner(player.nameAndId());
     }
 
     private static void onServerTick(MinecraftServer server) {
@@ -35,7 +41,7 @@ public final class RewindCommon implements ModInitializer {
             UUID uuid = player.getUUID();
             PlayerState state = PLAYER_STATES.get(uuid);
 
-            if (!server.isSingleplayerOwner(player.nameAndId()) || player.isCreative() || player.isSpectator()) {
+            if (!isLocalSingleplayerOwner(server, player) || player.isCreative() || player.isSpectator()) {
                 if (state != null) {
                     restore(player, state);
                     PLAYER_STATES.remove(uuid);

@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 
 public final class RewindScreen extends Screen {
     private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "HUD", "Host Cheats"
+            "Movement", "Visuals", "ESP", "HUD", "Singleplayer"
     };
 
     private int selectedTab;
@@ -109,9 +109,9 @@ public final class RewindScreen extends Screen {
         return values[0];
     }
 
-    private static boolean isHostWorldActive() {
+    private static boolean isSingleplayerWorldActive() {
         Minecraft client = Minecraft.getInstance();
-        return RewindClient.isHostWorldActive(client);
+        return RewindClient.isSingleplayerWorldActive(client);
     }
 
     @Override
@@ -125,17 +125,17 @@ public final class RewindScreen extends Screen {
         graphics.text(font, Component.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF, true);
         graphics.text(font, Component.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF, true);
 
-        String serverStatus = isHostWorldActive() ? "HOST WORLD ACTIVE — LAN HOST" : "LOCKED — OPEN YOUR OWN WORLD";
-        int serverStatusColor = isHostWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
+        String serverStatus = isSingleplayerWorldActive() ? "SINGLEPLAYER ACTIVE" : "SINGLEPLAYER ONLY — ENTER A WORLD";
+        int serverStatusColor = isSingleplayerWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
         graphics.text(font, Component.literal(serverStatus), contentX, 65, serverStatusColor, true);
         graphics.text(font, Component.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585, true);
 
         if (selectedTab == 1) {
             graphics.text(font, Component.literal("Ore outlines are limited to loaded chunks."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 4) {
-            graphics.text(font, Component.literal("Host options affect only your integrated world."), contentX, height - 48, 0xFFAAAAAA, true);
+            graphics.text(font, Component.literal("Works in a normal singleplayer world. Open to LAN is not required."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 0) {
-            graphics.text(font, Component.literal("Movement options affect only your integrated world."), contentX, height - 48, 0xFFAAAAAA, true);
+            graphics.text(font, Component.literal("Movement options work in a normal singleplayer world."), contentX, height - 48, 0xFFAAAAAA, true);
         }
     }
 
