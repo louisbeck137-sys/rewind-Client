@@ -87,3 +87,8 @@ This release line targets Minecraft **1.21.4** and uses Fabric.
 ## Minecraft 1.0.0 status
 
 There is no Minecraft 1.0.0 JAR in this release line yet. Minecraft 1.0.0 predates the integrated singleplayer server and Open to LAN, which arrived in 1.3.1. A multiplayer build for 1.0.0 therefore needs separate client and dedicated-server support, using the period-correct ModLoader and ModLoaderMP APIs. A client-only port would not make server-authoritative gameplay features work correctly for friends.
+
+
+## Version 2.1.1
+
+Minecraft 1.21.4 compatibility build. The 2.1.1 port includes the expanded module settings and initial movement-module implementations. Features marked as settings-only in the client menu are not implemented yet.
