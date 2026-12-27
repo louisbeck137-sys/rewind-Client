@@ -26,6 +26,23 @@ public final class RewindConfig {
     public boolean blockEsp = false;
     public boolean scaffold = false;
     public boolean spider = false;
+    public boolean velocity = false;
+    public boolean autoTotem = false;
+    public boolean jesus = false;
+    public boolean elytraFly = false;
+    public boolean nameTags = false;
+    public boolean freecam = false;
+    public boolean fastBreak = false;
+    public boolean fastPlace = false;
+    public boolean aimbot = false;
+    public boolean bowAimbot = false;
+    public boolean bunnyHop = false;
+    public boolean fastLadder = false;
+    public boolean fastClimb = false;
+    public boolean longJump = false;
+    public boolean parkour = false;
+    public String aimbotTargetMode = "MOBS";
+    public String bowAimbotTargetMode = "MOBS";
     public boolean showCoordinates = true;
     public boolean showFps = true;
     public boolean allowRemotePlayers = false;
@@ -65,6 +82,8 @@ public final class RewindConfig {
         flySpeed = clamp(flySpeed, 0.05D, 1.0D);
         speedMultiplier = clamp(speedMultiplier, 1.0D, 20.0D);
         reachDistance = clamp(reachDistance, 4.5D, 32.0D);
+        aimbotTargetMode = normalizeTargetMode(aimbotTargetMode);
+        bowAimbotTargetMode = normalizeTargetMode(bowAimbotTargetMode);
         if (allowedRemotePlayers == null) {
             allowedRemotePlayers = new ArrayList<>();
         }
@@ -83,6 +102,16 @@ public final class RewindConfig {
             }
         }
         allowedRemotePlayers = validPlayerIds;
+    }
+
+    private static String normalizeTargetMode(String value) {
+        if ("PLAYERS".equalsIgnoreCase(value)) {
+            return "PLAYERS";
+        }
+        if ("BOTH".equalsIgnoreCase(value)) {
+            return "BOTH";
+        }
+        return "MOBS";
     }
 
     private static double clamp(double value, double minimum, double maximum) {
