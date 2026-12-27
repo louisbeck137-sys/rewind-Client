@@ -1,6 +1,6 @@
 package com.rewindclient;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +43,7 @@ public final class RewindCommon implements net.fabricmc.api.ModInitializer {
     private static void registerCommands() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("rewind")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(Commands.hasPermission(new PermissionCheck.Require(new Permission.HasCommandLevel(PermissionLevel.byId(2)))))
                     .then(Commands.literal("remote")
                             .then(Commands.literal("enable").executes(context -> {
                                 CONFIG.allowRemotePlayers = true;
@@ -60,8 +63,8 @@ public final class RewindCommon implements net.fabricmc.api.ModInitializer {
                                 return 1;
                             })))
                     .then(Commands.literal("allow")
-                            .then(Commands.argument("player", StringArgumentType.word()).executes(context -> {
-                                String name = StringArgumentType.getString(context, "player");
+                            .then(Commands.argument("player", StringArgument.word()).executes(context -> {
+                                String name = StringArgument.getString(context, "player");
                                 ServerPlayer target = context.getSource().getServer().getPlayerList().getPlayerByName(name);
                                 if (target == null) {
                                     context.getSource().sendFailure(Component.literal("That player must be online when authorized."));
@@ -78,8 +81,8 @@ public final class RewindCommon implements net.fabricmc.api.ModInitializer {
                                 return 1;
                             })))
                     .then(Commands.literal("deny")
-                            .then(Commands.argument("player", StringArgumentType.word()).executes(context -> {
-                                String name = StringArgumentType.getString(context, "player");
+                            .then(Commands.argument("player", StringArgument.word()).executes(context -> {
+                                String name = StringArgument.getString(context, "player");
                                 ServerPlayer target = context.getSource().getServer().getPlayerList().getPlayerByName(name);
                                 if (target == null) {
                                     context.getSource().sendFailure(Component.literal("That player must be online when access is revoked."));
