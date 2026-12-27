@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
@@ -28,36 +30,38 @@ public final class RewindClient implements ClientModInitializer {
     public static final String MOD_ID = "rewind-client";
     public static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MOD_ID);
     public static final RewindConfig CONFIG = RewindCommon.CONFIG;
-
     private static KeyMapping openMenuKey;
     private static boolean ownsNightVision;
     private static int scaffoldCooldown;
 
     @Override
     public void onInitializeClient() {
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath(MOD_ID, "main")
-        );
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.rewind-client.open_menu",
-                InputConstants.KEY_R,
-                category
-        ));
-
+                "key.rewind-client.open_menu", InputConstants.KEY_R, category));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> syncSettingsToServer());
         ClientTickEvents.END_CLIENT_TICK.register(RewindClient::onClientTick);
         LevelRenderEvents.BEFORE_GIZMOS.register(context -> WorldOverlayRenderer.render());
-        HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-                RewindClient::renderHud
-        );
-
-        LOGGER.info("REWIND CLIENT 2.0.0 initialized for Minecraft 26.4.1");
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), RewindClient::renderHud);
+        LOGGER.info("REWIND CLIENT 2.1.0 initialized for Minecraft 26.4.1");
     }
 
     public static boolean isSingleplayerWorldActive(Minecraft client) {
-        return client != null
-                && client.player != null
-                && client.getSingleplayerServer() != null;
+        return client != null && client.player != null && client.getSingleplayerServer() != null;
+    }
+
+    public static boolean isRewindServerAvailable() {
+        return ClientPlayNetworking.canSend(GameplaySettingsPayload.TYPE);
+    }
+
+    public static void syncSettingsToServer() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || !ClientPlayNetworking.canSend(GameplaySettingsPayload.TYPE)) {
+            return;
+        }
+        ClientPlayNetworking.send(new GameplaySettingsPayload(
+                CONFIG.fly, CONFIG.noFall, CONFIG.speed, CONFIG.reach, CONFIG.spider,
+                CONFIG.flySpeed, CONFIG.speedMultiplier, CONFIG.reachDistance));
     }
 
     private static void onClientTick(Minecraft client) {
@@ -68,47 +72,36 @@ public final class RewindClient implements ClientModInitializer {
                 client.gui.setScreen(null);
             }
         }
-
         if (client.player == null || client.level == null) {
             WorldBlockScanner.clear();
             scaffoldCooldown = 0;
             ownsNightVision = false;
             return;
         }
-
         LocalPlayer player = client.player;
-
         if (CONFIG.fullbright) {
             applyFullbright(player);
         } else {
             removeFullbright(player);
         }
-
         WorldBlockScanner.tick(client);
-
-        if (!isSingleplayerWorldActive(client) || !CONFIG.scaffold) {
+        if (!CONFIG.scaffold) {
             scaffoldCooldown = 0;
             return;
         }
-
         applyScaffold(client, player);
     }
 
     private static void applyFullbright(LocalPlayer player) {
         if (!player.hasEffect(MobEffects.NIGHT_VISION)) {
-            player.addEffect(new MobEffectInstance(
-                    MobEffects.NIGHT_VISION, 240, 0, true, false, false
-            ));
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false, false));
             ownsNightVision = true;
             return;
         }
-
         if (ownsNightVision) {
             MobEffectInstance effect = player.getEffect(MobEffects.NIGHT_VISION);
             if (effect == null || effect.getDuration() < 60) {
-                player.addEffect(new MobEffectInstance(
-                        MobEffects.NIGHT_VISION, 240, 0, true, false, false
-                ));
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false, false));
             }
         }
     }
@@ -124,25 +117,19 @@ public final class RewindClient implements ClientModInitializer {
         if (client.gameMode == null || client.level == null) {
             return;
         }
-
         if (scaffoldCooldown > 0) {
             scaffoldCooldown--;
             return;
         }
-
-        boolean moving = client.options.keyUp.isDown()
-                || client.options.keyDown.isDown()
-                || client.options.keyLeft.isDown()
-                || client.options.keyRight.isDown();
+        boolean moving = client.options.keyUp.isDown() || client.options.keyDown.isDown()
+                || client.options.keyLeft.isDown() || client.options.keyRight.isDown();
         if (!moving) {
             return;
         }
-
         BlockPos placePos = player.blockPosition().below();
         if (!client.level.getBlockState(placePos).isAir()) {
             return;
         }
-
         var inventory = player.getInventory();
         if (!(inventory.getItem(inventory.getSelectedSlot()).getItem() instanceof BlockItem)) {
             boolean foundBlock = false;
@@ -158,27 +145,21 @@ public final class RewindClient implements ClientModInitializer {
                 return;
             }
         }
-
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = placePos.relative(direction);
             BlockState neighborState = client.level.getBlockState(neighborPos);
             if (neighborState.isAir() || neighborState.getCollisionShape(client.level, neighborPos).isEmpty()) {
                 continue;
             }
-
             Direction face = direction.getOpposite();
             Vec3 hitPosition = Vec3.atCenterOf(neighborPos).add(
-                    face.getStepX() * 0.5D,
-                    face.getStepY() * 0.5D,
-                    face.getStepZ() * 0.5D
-            );
+                    face.getStepX() * 0.5D, face.getStepY() * 0.5D, face.getStepZ() * 0.5D);
             BlockHitResult hit = new BlockHitResult(hitPosition, face, neighborPos, false);
             client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
             player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             scaffoldCooldown = 4;
             return;
         }
-
         scaffoldCooldown = 2;
     }
 
@@ -187,27 +168,17 @@ public final class RewindClient implements ClientModInitializer {
         if (client.player == null || client.level == null || client.gui.hud.isHidden()) {
             return;
         }
-
-        int lineCount = 0;
-        if (CONFIG.showFps) {
-            lineCount++;
-        }
-        if (CONFIG.showCoordinates) {
-            lineCount++;
-        }
+        int lineCount = (CONFIG.showFps ? 1 : 0) + (CONFIG.showCoordinates ? 1 : 0);
         if (lineCount == 0) {
             return;
         }
-
         int panelHeight = 8 + lineCount * 12;
         graphics.fill(6, 6, 210, panelHeight, 0x88000000);
-
         int y = 10;
         if (CONFIG.showFps) {
             graphics.text(client.font, Component.literal("FPS  " + client.getFps()), 12, y, 0xFFFFFFFF, true);
             y += 12;
         }
-
         if (CONFIG.showCoordinates) {
             BlockPos pos = client.player.blockPosition();
             String coordinates = "XYZ  " + pos.getX() + "  " + pos.getY() + "  " + pos.getZ();

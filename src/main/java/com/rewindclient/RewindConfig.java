@@ -3,11 +3,13 @@ package com.rewindclient;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 public final class RewindConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -26,7 +28,8 @@ public final class RewindConfig {
     public boolean spider = false;
     public boolean showCoordinates = true;
     public boolean showFps = true;
-
+    public boolean allowRemotePlayers = false;
+    public List<String> allowedRemotePlayers = new ArrayList<>();
     public double flySpeed = 0.25D;
     public double speedMultiplier = 1.5D;
     public double reachDistance = 6.0D;
@@ -44,7 +47,6 @@ public final class RewindConfig {
         } catch (IOException | RuntimeException exception) {
             System.err.println("[Rewind Client] Could not load config: " + exception.getMessage());
         }
-
         RewindConfig config = new RewindConfig();
         config.normalize();
         return config;
@@ -63,6 +65,24 @@ public final class RewindConfig {
         flySpeed = clamp(flySpeed, 0.05D, 1.0D);
         speedMultiplier = clamp(speedMultiplier, 1.0D, 20.0D);
         reachDistance = clamp(reachDistance, 4.5D, 32.0D);
+        if (allowedRemotePlayers == null) {
+            allowedRemotePlayers = new ArrayList<>();
+        }
+        ArrayList<String> validPlayerIds = new ArrayList<>();
+        for (String value : allowedRemotePlayers) {
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            try {
+                String normalized = UUID.fromString(value.trim()).toString();
+                if (!validPlayerIds.contains(normalized)) {
+                    validPlayerIds.add(normalized);
+                }
+            } catch (IllegalArgumentException ignored) {
+                System.err.println("[Rewind Client] Ignoring invalid UUID in allowedRemotePlayers.");
+            }
+        }
+        allowedRemotePlayers = validPlayerIds;
     }
 
     private static double clamp(double value, double minimum, double maximum) {

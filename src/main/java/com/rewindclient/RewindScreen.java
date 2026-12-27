@@ -7,10 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class RewindScreen extends Screen {
-    private static final String[] TABS = {
-            "Movement", "Visuals", "ESP", "HUD", "Singleplayer"
-    };
-
+    private static final String[] TABS = {"Movement", "Visuals", "ESP", "HUD", "LAN / Server"};
     private int selectedTab;
     private int contentX;
     private int contentWidth;
@@ -27,12 +24,10 @@ public final class RewindScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-
         int panelLeft = Math.max(12, (width - 570) / 2);
         contentX = panelLeft + 156;
         contentWidth = Math.max(120, Math.min(330, width - contentX - 18));
         firstRowY = 84;
-
         for (int i = 0; i < TABS.length; i++) {
             final int tab = i;
             addRenderableWidget(Button.builder(Component.literal(TABS[i]), button -> {
@@ -40,13 +35,12 @@ public final class RewindScreen extends Screen {
                 rebuildButtons();
             }).bounds(panelLeft, 72 + i * 27, 140, 22).build());
         }
-
         switch (selectedTab) {
             case 0 -> buildMovement();
             case 1 -> buildVisuals();
             case 2 -> buildEsp();
             case 3 -> buildHud();
-            case 4 -> buildSingleplayerOptions();
+            case 4 -> buildServerOptions();
             default -> selectedTab = 0;
         }
     }
@@ -59,7 +53,8 @@ public final class RewindScreen extends Screen {
             RewindClient.CONFIG.flySpeed = next(RewindClient.CONFIG.flySpeed, new double[]{0.10D, 0.20D, 0.30D, 0.45D, 0.65D, 0.85D});
         }, 3);
         addAction("Speed multiplier: " + String.format("%.2fx", RewindClient.CONFIG.speedMultiplier), () -> {
-            RewindClient.CONFIG.speedMultiplier = next(RewindClient.CONFIG.speedMultiplier, new double[]{1.25D, 1.5D, 2.0D, 3.0D, 4.0D, 5.0D, 10.0D, 15.0D, 20.0D});
+            RewindClient.CONFIG.speedMultiplier = next(RewindClient.CONFIG.speedMultiplier,
+                    new double[]{1.25D, 1.5D, 2.0D, 3.0D, 4.0D, 5.0D, 10.0D, 15.0D, 20.0D});
         }, 4);
     }
 
@@ -79,10 +74,11 @@ public final class RewindScreen extends Screen {
         addToggle("Show coordinates", RewindClient.CONFIG.showCoordinates, () -> RewindClient.CONFIG.showCoordinates = !RewindClient.CONFIG.showCoordinates, 1);
     }
 
-    private void buildSingleplayerOptions() {
+    private void buildServerOptions() {
         addToggle("Reach", RewindClient.CONFIG.reach, () -> RewindClient.CONFIG.reach = !RewindClient.CONFIG.reach, 0);
         addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
-            RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
+            RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance,
+                    new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});
         }, 1);
         addToggle("Spider", RewindClient.CONFIG.spider, () -> RewindClient.CONFIG.spider = !RewindClient.CONFIG.spider, 2);
         addToggle("Scaffold", RewindClient.CONFIG.scaffold, () -> RewindClient.CONFIG.scaffold = !RewindClient.CONFIG.scaffold, 3);
@@ -96,6 +92,7 @@ public final class RewindScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             RewindClient.CONFIG.save();
+            RewindClient.syncSettingsToServer();
             rebuildButtons();
         }).bounds(contentX, firstRowY + row * 25, contentWidth, 21).build());
     }
@@ -110,14 +107,12 @@ public final class RewindScreen extends Screen {
     }
 
     private static boolean isSingleplayerWorldActive() {
-        Minecraft client = Minecraft.getInstance();
-        return RewindClient.isSingleplayerWorldActive(client);
+        return RewindClient.isSingleplayerWorldActive(Minecraft.getInstance());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-
         int panelLeft = Math.max(12, (width - 570) / 2);
         graphics.fill(0, 0, width, height, 0xF20A0A0A);
         graphics.fill(panelLeft - 8, 18, width - panelLeft + 8, height - 18, 0xFF111111);
@@ -125,17 +120,29 @@ public final class RewindScreen extends Screen {
         graphics.text(font, Component.literal("REWIND CLIENT"), panelLeft + 4, 29, 0xFFFFFFFF, true);
         graphics.text(font, Component.literal(TABS[selectedTab]), contentX, 54, 0xFF55A8FF, true);
 
-        String serverStatus = isSingleplayerWorldActive() ? "SINGLEPLAYER ACTIVE" : "SINGLEPLAYER ONLY — ENTER A WORLD";
-        int serverStatusColor = isSingleplayerWorldActive() ? 0xFF71D18B : 0xFFFFB45C;
-        graphics.text(font, Component.literal(serverStatus), contentX, 65, serverStatusColor, true);
+        String status;
+        int statusColor;
+        if (isSingleplayerWorldActive()) {
+            status = "LOCAL SINGLEPLAYER SERVER";
+            statusColor = 0xFF71D18B;
+        } else if (RewindClient.isRewindServerAvailable()) {
+            status = "REWIND SERVER DETECTED";
+            statusColor = 0xFF71D18B;
+        } else if (Minecraft.getInstance().player != null) {
+            status = "REMOTE SERVER — SERVER MOD REQUIRED";
+            statusColor = 0xFFFFB45C;
+        } else {
+            status = "ENTER A WORLD";
+            statusColor = 0xFFFFB45C;
+        }
+        graphics.text(font, Component.literal(status), contentX, 65, statusColor, true);
         graphics.text(font, Component.literal("R  |  Toggle menu"), panelLeft + 4, height - 31, 0xFF858585, true);
-
         if (selectedTab == 1) {
             graphics.text(font, Component.literal("Ore outlines are limited to loaded chunks."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 4) {
-            graphics.text(font, Component.literal("Works in a normal singleplayer world. Open to LAN is not required."), contentX, height - 48, 0xFFAAAAAA, true);
+            graphics.text(font, Component.literal("Host: /rewind remote enable, then /rewind allow <player>."), contentX, height - 48, 0xFFAAAAAA, true);
         } else if (selectedTab == 0) {
-            graphics.text(font, Component.literal("Movement options work in a normal singleplayer world."), contentX, height - 48, 0xFFAAAAAA, true);
+            graphics.text(font, Component.literal("LAN/private server gameplay requires host approval."), contentX, height - 48, 0xFFAAAAAA, true);
         }
     }
 

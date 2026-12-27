@@ -1,25 +1,39 @@
 # REWIND CLIENT
 
-A modular Fabric client mod for **Minecraft Java Edition 26.4.1**.
+A modular Fabric client/server mod for **Minecraft Java Edition 26.4.1**.
 
 ## Features
 
-- **Menu:** press `R` to open the REWIND CLIENT menu.
+- **Menu:** press R to open the REWIND CLIENT menu.
 - **Movement:** Fly, Speed, and No Fall.
 - **Visuals:** Fullbright and X-ray ore outlines.
 - **ESP:** Player boxes, mob boxes, and Block ESP for chests, barrels, ender chests, and spawners.
-- **Singleplayer:** Reach, Scaffold, and Spider.
+- **LAN / Server:** Reach, Spider, and Scaffold.
 - **HUD:** FPS and coordinates.
-- **Config:** settings are stored in `config/rewind-client.json`.
+- **Config:** settings are stored in config/rewind-client.json.
 
-## Singleplayer behavior
+## Singleplayer
 
-Gameplay changes work in a normal offline singleplayer world through Minecraft's integrated server. **You do not need to use Open to LAN.** The mod targets only the local singleplayer owner; dedicated servers and remote multiplayer players are not modified.
+All gameplay features work in a normal offline singleplayer world. Open to LAN is not required for the local owner.
 
-- Fly, Speed, Reach, No Fall, Spider, and Scaffold are available in ordinary singleplayer.
-- Scaffold uses the regular Minecraft block-interaction path.
-- Visual features and HUD rendering run on the client.
-- No anti-cheat bypass, stealth mode, packet spoofing, or remote-server manipulation is included.
+## LAN and private servers
+
+Remote gameplay features require the REWIND CLIENT jar and matching Fabric API installed on the server as well as on each player's client. The server owner must explicitly grant access. No anti-cheat bypass, stealth mode, packet spoofing, or remote-server manipulation is included.
+
+1. Install the same REWIND CLIENT jar and Fabric API on the host/server.
+2. Start the world/server and make sure the player who should receive access is online.
+3. As an operator (permission level 2), run /rewind remote enable.
+4. Run /rewind allow <player> for each player who has permission to use the features.
+5. The authorized player installs REWIND CLIENT on their own client, joins, opens the menu with R, and selects the features.
+
+To revoke one player, run /rewind deny <player>. To disable all remote gameplay, run /rewind remote disable.
+
+The allowlist is stored by player UUID in the server's config/rewind-client.json. Only the server owner/operator can change it. Remote settings are sent by the authorized player's client and applied only to that player's server-side player entity. Values are validated and clamped by the server.
+
+- Fly, Speed, Reach, No Fall, and Spider are applied server-side only after authorization.
+- Scaffold uses the normal Minecraft block interaction path. The server still validates whether the block can be placed.
+- Visual features and HUD rendering run locally on each player's client.
+- Servers without the REWIND server mod do not receive gameplay settings from the client.
 
 ## Visual details
 
@@ -46,30 +60,19 @@ Requirements:
 
 Build:
 
-```bash
-./gradlew --no-daemon clean build
-```
+    ./gradlew --no-daemon clean build
 
-Output:
-
-```
-build/libs/rewind-client-2.0.0.jar
-```
+The output jar is build/libs/rewind-client-2.1.0.jar.
 
 ## Install
 
-1. Install Fabric Loader for Minecraft 26.4.1.
+1. Install Fabric Loader 0.20.1 or newer.
 2. Install Fabric API 0.170.1+26.4.1.
-3. Copy `rewind-client-2.0.0.jar` into the instance's `mods` folder.
+3. Copy rewind-client-2.1.0.jar into the instance's mods folder.
 4. Launch the Fabric 26.4.1 profile.
 
-## Notes
-
-- Press `R` to open or close the client menu.
-- Settings are saved in `config/rewind-client.json`.
-- Singleplayer gameplay options work in an ordinary offline world; opening it to LAN is not required.
-- This build intentionally contains no bundled performance-mod ZIP because those mods are managed separately by the player.
+For a LAN/private server, repeat steps 1-3 on the host/server and on each authorized player's client.
 
 ## Minecraft 1.21.4
 
-The 1.21.4 source remains on the `mc-1.21.4` branch. Release tags use the Minecraft version, for example `mc-26.4.1`, rather than the mod version.
+The 1.21.4 source remains on the mc-1.21.4 branch. Release tags use the Minecraft version, for example mc-26.4.1, rather than the mod version.
