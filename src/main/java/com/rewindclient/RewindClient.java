@@ -135,7 +135,7 @@ public final class RewindClient implements ClientModInitializer {
             }
         }
 
-        if (CONFIG.elytraFly && player.isFallFlying()) {
+        if (CONFIG.elytraFly && player.isGliding()) {
             Vec3d look = player.getRotationVec(1.0F);
             Vec3d velocity = player.getVelocity();
             double vertical = jumpHeld ? 0.12D : (sneakHeld ? -0.12D : velocity.y);
