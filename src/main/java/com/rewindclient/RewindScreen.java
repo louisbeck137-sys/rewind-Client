@@ -46,7 +46,7 @@ public final class RewindScreen extends Screen {
             case 1 -> buildVisuals();
             case 2 -> buildEsp();
             case 3 -> buildHud();
-            case 4 -> buildHostCheats();
+            case 4 -> buildSingleplayerOptions();
             default -> selectedTab = 0;
         }
     }
@@ -79,7 +79,7 @@ public final class RewindScreen extends Screen {
         addToggle("Show coordinates", RewindClient.CONFIG.showCoordinates, () -> RewindClient.CONFIG.showCoordinates = !RewindClient.CONFIG.showCoordinates, 1);
     }
 
-    private void buildHostCheats() {
+    private void buildSingleplayerOptions() {
         addToggle("Reach", RewindClient.CONFIG.reach, () -> RewindClient.CONFIG.reach = !RewindClient.CONFIG.reach, 0);
         addAction("Reach distance: " + String.format("%.1fm", RewindClient.CONFIG.reachDistance), () -> {
             RewindClient.CONFIG.reachDistance = next(RewindClient.CONFIG.reachDistance, new double[]{4.5D, 5.0D, 6.0D, 8.0D, 10.0D, 12.0D, 16.0D, 24.0D, 32.0D});

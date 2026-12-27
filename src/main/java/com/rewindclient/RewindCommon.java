@@ -67,7 +67,7 @@ public final class RewindCommon implements ModInitializer {
         }
 
         MinecraftServer server = player.level().getServer();
-        if (server == null || !server.isSingleplayerOwner(player.nameAndId())) {
+        if (server == null || !isLocalSingleplayerOwner(server, player)) {
             return true;
         }
 

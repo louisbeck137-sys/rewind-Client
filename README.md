@@ -21,10 +21,6 @@ Gameplay changes work in a normal offline singleplayer world through Minecraft's
 - Visual features and HUD rendering run on the client.
 - No anti-cheat bypass, stealth mode, packet spoofing, or remote-server manipulation is included.
 
-- Fly, Speed, Reach, No Fall, and Spider are applied by the integrated server to its owner.
-- Scaffold uses the local player's normal block interaction and is enabled only while connected to an integrated singleplayer server.
-- Remote multiplayer players and dedicated servers are not modified.
-
 ## Visual details
 
 - **X-ray:** outlines selected ore blocks in the nearby loaded area. It does not reveal unexplored chunks or make terrain transparent.
