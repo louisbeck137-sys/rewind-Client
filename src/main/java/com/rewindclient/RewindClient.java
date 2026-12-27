@@ -36,6 +36,7 @@ public final class RewindClient implements ClientModInitializer {
     private static Double originalGamma;
     private static boolean ownsNightVision;
     private static int scaffoldCooldown;
+    private static int movementJumpCooldown;
 
     @Override
     public void onInitializeClient() {
@@ -50,7 +51,7 @@ public final class RewindClient implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(WorldOverlayRenderer::render);
         HudRenderCallback.EVENT.register(RewindClient::renderHud);
 
-        LOGGER.info("REWIND CLIENT 1.5.0 initialized for Minecraft 1.21.4");
+        LOGGER.info("REWIND CLIENT 2.1.1 initialized for Minecraft 1.21.4");
     }
 
     public static boolean isHostWorldActive(MinecraftClient client) {
@@ -89,6 +90,7 @@ public final class RewindClient implements ClientModInitializer {
             removeFullbright(client, player);
         }
 
+        applyMovementModules(client, player);
         WorldBlockScanner.tick(client);
 
         if (!isHostWorldActive(client)) {
@@ -106,6 +108,56 @@ public final class RewindClient implements ClientModInitializer {
             scaffoldCooldown = 0;
         }
 
+    }
+
+
+    private static void applyMovementModules(MinecraftClient client, ClientPlayerEntity player) {
+        if (movementJumpCooldown > 0) {
+            movementJumpCooldown--;
+        }
+
+        boolean moving = Math.abs(player.forwardSpeed) + Math.abs(player.sidewaysSpeed) > 0.01F;
+        boolean jumpHeld = client.options.jumpKey.isPressed();
+        boolean sneakHeld = client.options.sneakKey.isPressed();
+
+        if (CONFIG.jesus && player.isTouchingWater() && !sneakHeld) {
+            Vec3d velocity = player.getVelocity();
+            if (velocity.y < 0.08D) {
+                player.setVelocity(velocity.x, 0.08D, velocity.z);
+            }
+        }
+
+        if ((CONFIG.fastLadder || CONFIG.fastClimb) && player.isClimbing() && !sneakHeld) {
+            Vec3d velocity = player.getVelocity();
+            double climbSpeed = CONFIG.fastClimb ? 0.32D : 0.24D;
+            if (player.forwardSpeed > 0.0F && velocity.y < climbSpeed) {
+                player.setVelocity(velocity.x, climbSpeed, velocity.z);
+            }
+        }
+
+        if (CONFIG.elytraFly && player.isFallFlying()) {
+            Vec3d look = player.getRotationVec(1.0F);
+            Vec3d velocity = player.getVelocity();
+            double vertical = jumpHeld ? 0.12D : (sneakHeld ? -0.12D : velocity.y);
+            double boost = moving ? 0.035D : 0.0D;
+            player.setVelocity(velocity.x + look.x * boost, vertical, velocity.z + look.z * boost);
+        }
+
+        if (player.isOnGround() && moving && movementJumpCooldown == 0) {
+            if (CONFIG.longJump && jumpHeld) {
+                Vec3d velocity = player.getVelocity();
+                player.setVelocity(velocity.x * 1.15D, 0.68D, velocity.z * 1.15D);
+                movementJumpCooldown = 12;
+            } else if (CONFIG.bunnyHop && !sneakHeld) {
+                Vec3d velocity = player.getVelocity();
+                player.setVelocity(velocity.x, 0.42D, velocity.z);
+                movementJumpCooldown = 7;
+            } else if (CONFIG.parkour && player.horizontalCollision) {
+                Vec3d velocity = player.getVelocity();
+                player.setVelocity(velocity.x, 0.42D, velocity.z);
+                movementJumpCooldown = 8;
+            }
+        }
     }
 
     private static void applyFullbright(MinecraftClient client, PlayerEntity player) {
