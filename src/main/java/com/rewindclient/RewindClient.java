@@ -33,6 +33,7 @@ public final class RewindClient implements ClientModInitializer {
     private static KeyMapping openMenuKey;
     private static boolean ownsNightVision;
     private static int scaffoldCooldown;
+    private static int movementJumpCooldown;
 
     @Override
     public void onInitializeClient() {
@@ -84,12 +85,70 @@ public final class RewindClient implements ClientModInitializer {
         } else {
             removeFullbright(player);
         }
+        applyMovementModules(client, player);
         WorldBlockScanner.tick(client);
         if (!CONFIG.scaffold) {
             scaffoldCooldown = 0;
             return;
         }
         applyScaffold(client, player);
+    }
+
+
+    private static void applyMovementModules(Minecraft client, LocalPlayer player) {
+        if (movementJumpCooldown > 0) {
+            movementJumpCooldown--;
+        }
+
+        boolean forward = client.options.keyUp.isDown();
+        boolean backward = client.options.keyDown.isDown();
+        boolean left = client.options.keyLeft.isDown();
+        boolean right = client.options.keyRight.isDown();
+        boolean moving = forward || backward || left || right;
+        boolean jumpHeld = client.options.keyJump.isDown();
+        boolean sneakHeld = client.options.keyShift.isDown();
+
+        if (CONFIG.jesus && player.isInWater() && !sneakHeld) {
+            Vec3 velocity = player.getDeltaMovement();
+            if (velocity.y < 0.08D) {
+                player.setDeltaMovement(velocity.x, 0.08D, velocity.z);
+            }
+        }
+
+        if ((CONFIG.fastLadder || CONFIG.fastClimb) && player.onClimbable() && !sneakHeld) {
+            Vec3 velocity = player.getDeltaMovement();
+            double climbSpeed = CONFIG.fastClimb ? 0.32D : 0.24D;
+            if (forward && velocity.y < climbSpeed) {
+                player.setDeltaMovement(velocity.x, climbSpeed, velocity.z);
+            }
+        }
+
+        if (CONFIG.elytraFly && player.isFallFlying()) {
+            Vec3 look = player.getLookAngle();
+            Vec3 velocity = player.getDeltaMovement();
+            double vertical = jumpHeld ? 0.12D : (sneakHeld ? -0.12D : velocity.y);
+            double horizontalBoost = moving ? 0.035D : 0.0D;
+            player.setDeltaMovement(
+                    velocity.x + look.x * horizontalBoost,
+                    vertical,
+                    velocity.z + look.z * horizontalBoost);
+        }
+
+        if (player.onGround() && moving && movementJumpCooldown == 0) {
+            if (CONFIG.longJump && jumpHeld) {
+                Vec3 velocity = player.getDeltaMovement();
+                player.setDeltaMovement(velocity.x * 1.15D, 0.68D, velocity.z * 1.15D);
+                movementJumpCooldown = 12;
+            } else if (CONFIG.bunnyHop && !sneakHeld) {
+                Vec3 velocity = player.getDeltaMovement();
+                player.setDeltaMovement(velocity.x, 0.42D, velocity.z);
+                movementJumpCooldown = 7;
+            } else if (CONFIG.parkour && player.horizontalCollision) {
+                Vec3 velocity = player.getDeltaMovement();
+                player.setDeltaMovement(velocity.x, 0.42D, velocity.z);
+                movementJumpCooldown = 8;
+            }
+        }
     }
 
     private static void applyFullbright(LocalPlayer player) {
