@@ -35,9 +35,11 @@ jobs:
         env:
           UPSTREAM_COMMIT: d55aa7ab3a5f44d4d2d150abc4af78d5ae8ffda7
         run: |
-          git clone --filter=blob:none --no-checkout https://github.com/MeteorDevelopment/meteor-client.git upstream
-          git -C upstream checkout --detach "$UPSTREAM_COMMIT"
-          rsync -a --delete --exclude='.git' --exclude='.github' upstream/ ./
+          UPSTREAM_DIR="$RUNNER_TEMP/meteor-upstream"
+          git clone --filter=blob:none --no-checkout https://github.com/MeteorDevelopment/meteor-client.git "$UPSTREAM_DIR"
+          git -C "$UPSTREAM_DIR" checkout --detach "$UPSTREAM_COMMIT"
+          rsync -a --delete --exclude='.git' --exclude='.github' "$UPSTREAM_DIR/" ./
+          rm -rf "$UPSTREAM_DIR"
           python3 .github/scripts/rebrand_meteor.py "$UPSTREAM_COMMIT"
           chmod +x ./gradlew
           ./gradlew --no-daemon -Pbuild_number="$GITHUB_RUN_NUMBER" clean build
