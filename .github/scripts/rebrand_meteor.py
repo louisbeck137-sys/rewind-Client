@@ -128,24 +128,4 @@ notice = (
 )
 (root / "NOTICE").write_text(notice, encoding="utf-8")
 
-# Adapt existing CI to Meteor's version-catalog Gradle configuration.
-p = root / ".github/workflows/build.yml"
-s = p.read_text(encoding="utf-8")
-old = (
-    '          ./gradlew --no-daemon clean build\n'
-    '          echo "MOD_VERSION=$(grep \'^version=\' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"\n'
-    '          echo "MC_VERSION=$(grep \'^minecraft_version=\' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"\n'
-)
-new = (
-    '          BUILD_NUMBER="$GITHUB_RUN_NUMBER"\n'
-    '          ./gradlew --no-daemon -Pbuild_number="$BUILD_NUMBER" clean build\n'
-    '          MC_VERSION="$(awk -F \'"\' \'/^minecraft = / {print $2; exit}\' gradle/libs.versions.toml)"\n'
-    '          MOD_VERSION="$MC_VERSION-$BUILD_NUMBER"\n'
-    '          echo "MOD_VERSION=$MOD_VERSION" >> "$GITHUB_ENV"\n'
-    '          echo "MC_VERSION=$MC_VERSION" >> "$GITHUB_ENV"\n'
-)
-if old not in s:
-    raise RuntimeError("Could not locate current build command block in build.yml")
-p.write_text(s.replace(old, new, 1), encoding="utf-8")
-
 print(f"Rebranded upstream Meteor Client commit {upstream_commit} as Rewind Client.")
