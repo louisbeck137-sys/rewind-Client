@@ -1,20 +1,67 @@
 {
   "schemaVersion": 1,
-  "id": "rewind-client",
+  "name": "Rewind Client",
+  "id": "meteor-client",
   "version": "${version}",
-  "name": "REWIND CLIENT",
-  "description": "A modular Fabric client and optional server-side gameplay mod for Minecraft 26.4.1.",
-  "authors": ["Rewind"],
-  "license": "MIT",
-  "environment": "*",
+  "description": "A Minecraft Fabric utility client based on Meteor Client.",
+  "authors": [
+    "Rewind Client contributors",
+    "MineGame159",
+    "squidoodly",
+    "seasnail"
+  ],
+  "contact": {
+    "homepage": "https://github.com/louisbeck137-sys/rewind-Client",
+    "issues": "https://github.com/louisbeck137-sys/rewind-Client/issues",
+    "sources": "https://github.com/louisbeck137-sys/rewind-Client",
+    "discord": "https://meteorclient.com/discord"
+  },
+  "license": "GPL-3.0",
+  "icon": "assets/meteor-client/icon.png",
+  "environment": "client",
   "entrypoints": {
-    "main": ["com.rewindclient.RewindCommon"],
-    "client": ["com.rewindclient.RewindClient"]
+    "client": [
+      "meteordevelopment.meteorclient.MeteorClient"
+    ],
+    "modmenu": [
+      "meteordevelopment.meteorclient.modintegration.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "meteor-client.mixins.json",
+    "meteor-client-baritone.mixins.json",
+    "meteor-client-indigo.mixins.json",
+    "meteor-client-sodium.mixins.json",
+    "meteor-client-lithium.mixins.json",
+    "meteor-client-metallum.mixins.json"
+  ],
+  "accessWidener": "meteor-client.classtweaker",
+  "custom": {
+    "meteor-client:build_number": "${build_number}",
+    "meteor-client:color": "145,61,226",
+    "meteor-client:commit": "${commit}",
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://meteorclient.com/discord"
+      }
+    },
+    "badoptimizations:cache_hooks": {
+      "lightmap": "meteordevelopment.meteorclient.modintegration.BadOptimizationsHook"
+    },
+    "rewind-client:upstream": "https://github.com/MeteorDevelopment/meteor-client",
+    "rewind-client:upstream_commit": "d55aa7ab3a5f44d4d2d150abc4af78d5ae8ffda7"
   },
   "depends": {
-    "fabricloader": ">=0.20.1",
-    "minecraft": "~26.4",
-    "java": ">=25",
-    "fabric-api": "*"
+    "java": ">=${jdk_version}",
+    "minecraft": "${minecraft_version}",
+    "fabricloader": ">=${loader_version}"
+  },
+  "breaks": {
+    "optifabric": "*",
+    "feather": "*",
+    "origins": "*",
+    "sodium": "<0.9.1",
+    "morechathistory": "*",
+    "lithium": "<0.22.1"
   }
 }
