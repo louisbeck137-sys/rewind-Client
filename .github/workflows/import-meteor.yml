@@ -35,6 +35,7 @@ jobs:
         env:
           UPSTREAM_COMMIT: d55aa7ab3a5f44d4d2d150abc4af78d5ae8ffda7
         run: |
+          echo "Rewind import commit excludes workflow definitions."
           UPSTREAM_DIR="$RUNNER_TEMP/meteor-upstream"
           git clone --filter=blob:none --no-checkout https://github.com/MeteorDevelopment/meteor-client.git "$UPSTREAM_DIR"
           git -C "$UPSTREAM_DIR" checkout --detach "$UPSTREAM_COMMIT"
