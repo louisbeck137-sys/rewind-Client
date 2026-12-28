@@ -33,9 +33,13 @@ jobs:
       - name: Build REWIND CLIENT
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon clean build
-          echo "MOD_VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
-          echo "MC_VERSION=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+          BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          ./gradlew --no-daemon -Pbuild_number="$BUILD_NUMBER" clean build
+          MC_VERSION="$(awk -F '"' '/^minecraft = / {print $2; exit}' gradle/libs.versions.toml)"
+          MOD_VERSION="$MC_VERSION-$BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "MOD_VERSION=$MOD_VERSION" >> "$GITHUB_ENV"
+          echo "MC_VERSION=$MC_VERSION" >> "$GITHUB_ENV"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -49,7 +53,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/mc-') && github.ref_name || format('mc-{0}', env.MC_VERSION) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/mc-') && github.ref_name || format('rewind-{0}-{1}', env.MC_VERSION, env.BUILD_NUMBER) }}
           target_commitish: ${{ github.sha }}
           name: REWIND CLIENT v${{ env.MOD_VERSION }} — Minecraft ${{ env.MC_VERSION }}
           body: |
