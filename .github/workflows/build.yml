@@ -54,19 +54,18 @@ jobs:
           retention-days: 30
 
       - name: Create or update Minecraft-version GitHub release
-        if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/main'
+        if: startsWith(github.ref, 'refs/tags/mc-')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mc-${{ env.MC_VERSION }}
+          tag_name: ${{ github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: Rewind Client v${{ env.CLIENT_VERSION }}
+          name: mc-${{ env.MC_VERSION }} v${{ env.CLIENT_VERSION }}
           body: |
-            # Rewind Client v${{ env.CLIENT_VERSION }}
+            # Rewind Client — Minecraft ${{ env.MC_VERSION }} v${{ env.CLIENT_VERSION }}
 
             Minecraft Java Edition ${{ env.MC_VERSION }} / Fabric.
 
-            Standalone Fabric client JAR. Install Fabric Loader and Fabric API separately.
-            Performance mods are not bundled.
+            Download: `rewind-client-${{ env.CLIENT_VERSION }}.jar`
           files: |
             build/libs/rewind-client-${{ env.CLIENT_VERSION }}.jar
           fail_on_unmatched_files: true
