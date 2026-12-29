@@ -21,42 +21,57 @@ jobs:
         with:
           ref: ${{ inputs.git_ref }}
 
-      - name: Set up Java 17
+      - name: Detect Minecraft and Java versions
+        id: version
+        run: |
+          set -euo pipefail
+
+          if [ -f gradle/libs.versions.toml ]; then
+            MC_VERSION="$(awk -F '"' '/^minecraft = / {print $2; exit}' gradle/libs.versions.toml)"
+          else
+            MC_VERSION="$(awk -F '=' '/^minecraft_version=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
+          fi
+
+          CLIENT_VERSION="$(awk -F '=' '/^(client_version|mod_version)=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
+
+          case "$MC_VERSION" in
+            1.18.2) JAVA_VERSION=17 ;;
+            1.21.11) JAVA_VERSION=21 ;;
+            *) echo "Unsupported legacy Minecraft version: $MC_VERSION"; exit 1 ;;
+          esac
+
+          test -n "$CLIENT_VERSION"
+          echo "minecraft_version=$MC_VERSION" >> "$GITHUB_OUTPUT"
+          echo "client_version=$CLIENT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "java_version=$JAVA_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: ${{ steps.version.outputs.java_version }}
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Minecraft 1.18.2 client
+      - name: Build selected client
         run: |
           set -euo pipefail
           chmod +x ./gradlew
 
-          MC_VERSION="$(awk -F '=' '/^minecraft_version=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
-          CLIENT_VERSION="$(awk -F '=' '/^mod_version=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
           ARCHIVES_BASE_NAME="$(awk -F '=' '/^archives_base_name=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
+          SOURCE_JAR="build/libs/$ARCHIVES_BASE_NAME-${{ steps.version.outputs.client_version }}.jar"
 
-          test "$MC_VERSION" = "1.18.2"
-          test -n "$CLIENT_VERSION"
           test -n "$ARCHIVES_BASE_NAME"
-
           ./gradlew --no-daemon clean build
-
-          SOURCE_JAR="build/libs/$ARCHIVES_BASE_NAME-$CLIENT_VERSION.jar"
           test -f "$SOURCE_JAR"
-          cp "$SOURCE_JAR" "build/libs/rewind-client-v$CLIENT_VERSION.jar"
-
-          echo "MC_VERSION=$MC_VERSION" >> "$GITHUB_ENV"
-          echo "CLIENT_VERSION=$CLIENT_VERSION" >> "$GITHUB_ENV"
+          cp "$SOURCE_JAR" "build/libs/rewind-client-v${{ steps.version.outputs.client_version }}.jar"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rewind-client-v${{ env.CLIENT_VERSION }}-minecraft-${{ env.MC_VERSION }}
-          path: build/libs/rewind-client-v${{ env.CLIENT_VERSION }}.jar
+          name: rewind-client-v${{ steps.version.outputs.client_version }}-minecraft-${{ steps.version.outputs.minecraft_version }}
+          path: build/libs/rewind-client-v${{ steps.version.outputs.client_version }}.jar
           if-no-files-found: error
           retention-days: 30
 
@@ -65,14 +80,14 @@ jobs:
         with:
           tag_name: ${{ inputs.git_ref }}
           target_commitish: ${{ inputs.git_ref }}
-          name: mc-${{ env.MC_VERSION }} v${{ env.CLIENT_VERSION }}
+          name: mc-${{ steps.version.outputs.minecraft_version }} v${{ steps.version.outputs.client_version }}
           body: |
-            # Rewind Client — Minecraft ${{ env.MC_VERSION }} v${{ env.CLIENT_VERSION }}
+            # Rewind Client — Minecraft ${{ steps.version.outputs.minecraft_version }} v${{ steps.version.outputs.client_version }}
 
-            Minecraft Java Edition ${{ env.MC_VERSION }} / Fabric.
+            Minecraft Java Edition ${{ steps.version.outputs.minecraft_version }} / Fabric.
 
-            Download: rewind-client-v${{ env.CLIENT_VERSION }}.jar
-          files: build/libs/rewind-client-v${{ env.CLIENT_VERSION }}.jar
+            Download: rewind-client-v${{ steps.version.outputs.client_version }}.jar
+          files: build/libs/rewind-client-v${{ steps.version.outputs.client_version }}.jar
           overwrite_files: true
           fail_on_unmatched_files: true
           make_latest: false
