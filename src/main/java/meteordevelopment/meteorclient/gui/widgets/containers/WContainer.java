@@ -48,6 +48,15 @@ public abstract class WContainer extends WWidget {
     }
 
     @Override
+    public boolean hasPressedWidget() {
+        for (Cell<?> cell : cells) {
+            if (cell.widget().hasPressedWidget()) return true;
+        }
+
+        return false;
+    }
+
+    @Override
     public void move(double deltaX, double deltaY) {
         super.move(deltaX, deltaY);
         for (Cell<?> cell : cells) cell.move(deltaX, deltaY);
@@ -163,7 +172,10 @@ public abstract class WContainer extends WWidget {
     public boolean mouseReleased(Click click) {
         try {
             for (Cell<?> cell : cells) {
-                if (propagateEvents(cell.widget()) && cell.widget().mouseReleased(click)) return true;
+                WWidget widget = cell.widget();
+
+                // Always deliver releases to widgets that captured a press, even if the pointer left their view.
+                if (propagateEvents(widget) || widget.hasPressedWidget()) widget.mouseReleased(click);
             }
         } catch (ConcurrentModificationException ignored) {}
 

@@ -30,10 +30,20 @@ public abstract class WConfirmedButton extends WButton {
 
     @Override
     public boolean onMouseReleased(Click click) {
-        if (pressed && pressedOnce) super.onMouseReleased(click);
-        pressedOnce = pressed;
+        if (!pressed || click.button() != pressedButton) return false;
+
+        boolean releaseInside = isOver(click.x(), click.y());
+        if (releaseInside && pressedOnce) {
+            super.onMouseReleased(click);
+            pressedOnce = false;
+        }
+        else {
+            clearPressed();
+            pressedOnce = releaseInside;
+        }
+
         invalidate();
-        return pressed = false;
+        return false;
     }
 
     @Override

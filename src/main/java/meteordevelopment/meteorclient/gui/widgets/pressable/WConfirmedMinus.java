@@ -21,8 +21,13 @@ public class WConfirmedMinus extends WMinus {
 
     @Override
     public boolean onMouseReleased(Click click) {
-        if (pressed && pressedOnce) super.onMouseReleased(click);
-        pressedOnce = pressed;
-        return pressed = false;
+        if (!pressed || click.button() != pressedButton) return false;
+
+        boolean releaseInside = isOver(click.x(), click.y());
+        if (releaseInside && pressedOnce) super.onMouseReleased(click);
+        else clearPressed();
+
+        pressedOnce = releaseInside && !pressedOnce;
+        return false;
     }
 }

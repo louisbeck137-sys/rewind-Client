@@ -97,6 +97,10 @@ public abstract class WWidget implements BaseWidget {
 
     // Events
 
+    public boolean hasPressedWidget() {
+        return false;
+    }
+
     public boolean mouseClicked(Click click, boolean doubled) {
         return onMouseClicked(click, doubled);
     }

@@ -15,20 +15,42 @@ public abstract class WPressable extends WWidget {
     public Runnable action;
 
     protected boolean pressed;
+    protected int pressedButton = -1;
+
+    @Override
+    public boolean hasPressedWidget() {
+        return pressed;
+    }
+
+    protected void clearPressed() {
+        pressed = false;
+        pressedButton = -1;
+    }
 
     @Override
     public boolean onMouseClicked(Click click, boolean doubled) {
-        if (mouseOver && (click.button() == GLFW_MOUSE_BUTTON_LEFT || click.button() == GLFW_MOUSE_BUTTON_RIGHT)) pressed = true;
-        return pressed;
+        int button = click.button();
+
+        if (!pressed && mouseOver && (button == GLFW_MOUSE_BUTTON_LEFT || button == GLFW_MOUSE_BUTTON_RIGHT)) {
+            pressed = true;
+            pressedButton = button;
+            return true;
+        }
+
+        return false;
     }
 
     @Override
     public boolean onMouseReleased(Click click) {
-        if (pressed) {
-            onPressed(click.button());
-            if (action != null) action.run();
+        if (!pressed || click.button() != pressedButton) return false;
 
-            pressed = false;
+        boolean releaseInside = isOver(click.x(), click.y());
+        int button = pressedButton;
+        clearPressed();
+
+        if (releaseInside) {
+            onPressed(button);
+            if (action != null) action.run();
         }
 
         return false;
