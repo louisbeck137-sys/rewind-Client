@@ -316,7 +316,14 @@ jobs:
 
           rm -rf libs
 
+          # Preserve the imported source tree, then clean the checkout so Git can
+          # create a truly orphaned version branch without overwriting dirty files.
+          tar --exclude='./.git' --exclude='./.gradle' --exclude='./build' \
+            -C . -cf "$RUNNER_TEMP/rewind-client-source.tar" .
+          git reset --hard HEAD
+          git clean -fdx
           git switch --orphan "$TARGET_BRANCH"
+          tar -xf "$RUNNER_TEMP/rewind-client-source.tar" -C .
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
