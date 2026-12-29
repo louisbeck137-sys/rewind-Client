@@ -7,7 +7,6 @@ package meteordevelopment.meteorclient;
 
 import meteordevelopment.meteorclient.addons.AddonManager;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
-import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.gui.GuiThemes;
@@ -150,15 +149,15 @@ public class MeteorClient implements ClientModInitializer {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
+        // Consume the registered Minecraft key mapping instead of matching the raw key event.
+        // This keeps the ClickGUI bind reliable across keyboard layouts and input backends.
+        boolean openGuiPressed = KeyBinds.OPEN_GUI.consumeClick();
+        if (openGuiPressed && mc.gui.overlay() == null) {
+            toggleGui();
+        }
+
         if (mc.gui.screen() == null && mc.gui.overlay() == null && KeyBinds.OPEN_COMMANDS.consumeClick()) {
             mc.gui.setScreen(new ChatScreen(Config.get().prefix.get(), true));
-        }
-    }
-
-    @EventHandler
-    private void onKey(KeyInputEvent event) {
-        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matches(event.input)) {
-            toggleGui();
         }
     }
 
