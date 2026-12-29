@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.events.game.OpenScreenEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseButtonEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
@@ -133,7 +134,20 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     private void openGui() {
-        if (Utils.canOpenGui()) Tabs.get().get(0).openScreen(GuiThemes.get());
+        if (!Utils.canOpenGui()) return;
+
+        GuiTheme theme = GuiThemes.get();
+        if (theme == null) {
+            LOG.error("Cannot open ClickGUI because no GUI theme has been initialized.");
+            return;
+        }
+
+        if (Tabs.get().isEmpty()) {
+            LOG.error("Cannot open ClickGUI because no GUI tabs have been registered.");
+            return;
+        }
+
+        Tabs.get().get(0).openScreen(theme);
     }
 
     // Hide HUD
@@ -142,7 +156,8 @@ public class MeteorClient implements ClientModInitializer {
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void onOpenScreen(OpenScreenEvent event) {
-        boolean hideHud = GuiThemes.get().hideHUD();
+        GuiTheme theme = GuiThemes.get();
+        boolean hideHud = theme != null && theme.hideHUD();
 
         if (hideHud) {
             if (!wasWidgetScreen) wasHudHiddenRoot = mc.options.hudHidden;
