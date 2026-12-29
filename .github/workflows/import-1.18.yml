@@ -33,6 +33,8 @@ jobs:
           BARITONE_ARCHIVE_COMMIT: 98e1d6d7c4c685ccde76e1d09934dd2a446346d9
           BARITONE_BLOB_ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba
           BARITONE_SOURCE_COMMIT: 515a8ca5c66e0b64a11f3677b0386ce19ec71ef0
+          SODIUM_SHA1: f839863a6be7014b8d80058ea1f361521148d049
+          CANVAS_SHA1: 5dbe6d861856ef81e03fb833e5fb30f2c360c06e
         run: |
           set -euo pipefail
 
@@ -89,6 +91,24 @@ jobs:
               raise SystemExit("Could not replace the Baritone include dependency.")
 
           data, count = re.subn(
+              r'(?m)^\s*modCompileOnly\("me\.jellysquid\.mods:sodium-fabric:.*"\)\s*\{\s*transitive\s*=\s*false\s*\}',
+              '    modCompileOnly files("libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar")',
+              data,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not replace the Sodium dependency.")
+
+          data, count = re.subn(
+              r'(?m)^\s*modCompileOnly\("io\.vram:canvas-fabric-mc118:.*"\)\s*\{\s*transitive\s*=\s*false\s*\}',
+              '    modCompileOnly files("libs/canvas-fabric-mc118-1.0.2397.jar")',
+              data,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not replace the Canvas dependency.")
+
+          data, count = re.subn(
               r'shadowJar\s*\{\s*configurations\s*=\s*\[\s*project\.configurations\.shadow\s*\]\s*\}',
               'shadowJar {\n    from "LICENSE"\n    from "LICENSE-BARITONE"\n    configurations = [project.configurations.shadow]\n}',
               data,
@@ -105,6 +125,8 @@ jobs:
           custom = mod.setdefault("custom", {})
           custom["rewind-client:baritone"] = "https://github.com/MeteorDevelopment/baritone"
           custom["rewind-client:baritone_archive_commit"] = "98e1d6d7c4c685ccde76e1d09934dd2a446346d9"
+          custom["rewind-client:sodium_version"] = "mc1.18.2-0.4.1"
+          custom["rewind-client:canvas_version"] = "fabric-mc118-1.0.2397"
           metadata.write_text(json.dumps(mod, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
           readme = Path("README.md")
@@ -114,6 +136,7 @@ jobs:
                 "ManInMyVan/meteor-archive. The archive commit and Git blob ID are "
                 "recorded in NOTICE and verified during every build. Baritone is "
                 "licensed under LGPL-3.0; see LICENSE-BARITONE.\n",
+                "Sodium 0.4.1 and Canvas Renderer 1.0.2397 are compile-only APIs and are not bundled.\n",
               encoding="utf-8",
           )
 
@@ -128,6 +151,8 @@ jobs:
                 "Git blob ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba\n"
                 "License: GNU Lesser General Public License version 3.0 (LGPL-3.0). "
                 "See LICENSE-BARITONE.\n",
+                "Compile-only renderer API references (not redistributed): Sodium mc1.18.2-0.4.1 "
+                "and Canvas Renderer fabric-mc118-1.0.2397.\n",
               encoding="utf-8",
           )
 
@@ -150,6 +175,18 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error \
             "https://raw.githubusercontent.com/MeteorDevelopment/baritone/$BARITONE_SOURCE_COMMIT/LICENSE" \
             --output LICENSE-BARITONE
+
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://cdn.modrinth.com/data/AANobbMI/versions/mc1.18.2-0.4.1/sodium-fabric-mc1.18.2-0.4.1%2Bbuild.15.jar" \
+            --output libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar
+          test "$(stat -c '%s' libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar)" = "1318645"
+          test "$(sha1sum libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar | cut -d' ' -f1)" = "$SODIUM_SHA1"
+
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://cdn.modrinth.com/data/VOYxIjFI/versions/fabric-mc118-1.0.2397/canvas-fabric-mc118-1.0.2397.jar" \
+            --output libs/canvas-fabric-mc118-1.0.2397.jar
+          test "$(stat -c '%s' libs/canvas-fabric-mc118-1.0.2397.jar)" = "2275227"
+          test "$(sha1sum libs/canvas-fabric-mc118-1.0.2397.jar | cut -d' ' -f1)" = "$CANVAS_SHA1"
 
           rm -rf .github
           mkdir -p .github/workflows
@@ -190,6 +227,8 @@ jobs:
                   env:
                     BARITONE_ARCHIVE_COMMIT: 98e1d6d7c4c685ccde76e1d09934dd2a446346d9
                     BARITONE_BLOB_ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba
+                    SODIUM_SHA1: f839863a6be7014b8d80058ea1f361521148d049
+                    CANVAS_SHA1: 5dbe6d861856ef81e03fb833e5fb30f2c360c06e
                   run: |
                     set -euo pipefail
                     mkdir -p libs
@@ -198,6 +237,18 @@ jobs:
                       --output libs/baritone-1.18.2-SNAPSHOT.jar
                     test "$(stat -c '%s' libs/baritone-1.18.2-SNAPSHOT.jar)" = "498863"
                     test "$(git hash-object libs/baritone-1.18.2-SNAPSHOT.jar)" = "$BARITONE_BLOB_ID"
+
+                    curl --fail --location --retry 3 --silent --show-error \
+                      "https://cdn.modrinth.com/data/AANobbMI/versions/mc1.18.2-0.4.1/sodium-fabric-mc1.18.2-0.4.1%2Bbuild.15.jar" \
+                      --output libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar
+                    test "$(stat -c '%s' libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar)" = "1318645"
+                    test "$(sha1sum libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar | cut -d' ' -f1)" = "$SODIUM_SHA1"
+
+                    curl --fail --location --retry 3 --silent --show-error \
+                      "https://cdn.modrinth.com/data/VOYxIjFI/versions/fabric-mc118-1.0.2397/canvas-fabric-mc118-1.0.2397.jar" \
+                      --output libs/canvas-fabric-mc118-1.0.2397.jar
+                    test "$(stat -c '%s' libs/canvas-fabric-mc118-1.0.2397.jar)" = "2275227"
+                    test "$(sha1sum libs/canvas-fabric-mc118-1.0.2397.jar | cut -d' ' -f1)" = "$CANVAS_SHA1"
 
                 - name: Build REWIND CLIENT
                   run: |
