@@ -34,18 +34,22 @@ jobs:
         run: |
           chmod +x ./gradlew
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
-          ./gradlew --no-daemon -Pbuild_number="$BUILD_NUMBER" clean build
+          CLIENT_VERSION="$(awk -F '=' '/^client_version=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' gradle.properties)"
           MC_VERSION="$(awk -F '"' '/^minecraft = / {print $2; exit}' gradle/libs.versions.toml)"
-          MOD_VERSION="$MC_VERSION-$BUILD_NUMBER"
+          if [ -z "$CLIENT_VERSION" ]; then
+            echo "client_version is missing from gradle.properties"
+            exit 1
+          fi
+          ./gradlew --no-daemon -Pbuild_number="$BUILD_NUMBER" clean build
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
-          echo "MOD_VERSION=$MOD_VERSION" >> "$GITHUB_ENV"
+          echo "CLIENT_VERSION=$CLIENT_VERSION" >> "$GITHUB_ENV"
           echo "MC_VERSION=$MC_VERSION" >> "$GITHUB_ENV"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rewind-client-minecraft-${{ env.MC_VERSION }}
-          path: build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+          name: rewind-client-v${{ env.CLIENT_VERSION }}-minecraft-${{ env.MC_VERSION }}
+          path: build/libs/rewind-client-${{ env.CLIENT_VERSION }}.jar
           if-no-files-found: error
           retention-days: 30
 
@@ -53,18 +57,18 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/mc-') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/mc-') && github.ref_name || format('rewind-{0}-{1}', env.MC_VERSION, env.BUILD_NUMBER) }}
+          tag_name: mc-${{ env.MC_VERSION }}
           target_commitish: ${{ github.sha }}
-          name: REWIND CLIENT v${{ env.MOD_VERSION }} — Minecraft ${{ env.MC_VERSION }}
+          name: Rewind Client v${{ env.CLIENT_VERSION }}
           body: |
-            ## REWIND CLIENT v${{ env.MOD_VERSION }}
+            # Rewind Client v${{ env.CLIENT_VERSION }}
 
-            Minecraft Java Edition ${{ env.MC_VERSION }} / Fabric
+            Minecraft Java Edition ${{ env.MC_VERSION }} / Fabric.
 
-            Standalone REWIND CLIENT JAR. Install Fabric Loader and Fabric API separately.
+            Standalone Fabric client JAR. Install Fabric Loader and Fabric API separately.
             Performance mods are not bundled.
           files: |
-            build/libs/rewind-client-${{ env.MOD_VERSION }}.jar
+            build/libs/rewind-client-${{ env.CLIENT_VERSION }}.jar
           fail_on_unmatched_files: true
           make_latest: true
         env:
