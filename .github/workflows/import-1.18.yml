@@ -72,6 +72,26 @@ jobs:
           if count != 1:
               raise SystemExit("Could not remove the unavailable vram Maven repository.")
 
+          old_release_url = 'url = "https://maven.meteordev.org"'
+          if old_release_url not in data:
+              raise SystemExit("Could not find the historical Meteor Maven releases URL.")
+          data = data.replace(
+              old_release_url,
+              'url = "https://maven.meteordev.org/releases/"',
+              1,
+          )
+
+          archive_marker = '    maven {\\n        name = "meteor-maven-snapshots"'
+          archive_repo = (
+              '    maven {\\n'
+              '        name = "meteor-archive"\\n'
+              '        url = "https://maninmyvan.github.io/meteor-archive/maven/releases"\\n'
+              '    }\\n'
+          )
+          if archive_marker not in data:
+              raise SystemExit("Could not find the historical Meteor snapshots repository.")
+          data = data.replace(archive_marker, archive_repo + archive_marker, 1)
+
           data, count = re.subn(
               r'(?m)^\s*modImplementation\s+"baritone:baritone:.*"$',
               '    modImplementation files("libs/baritone-1.18.2-SNAPSHOT.jar")',
