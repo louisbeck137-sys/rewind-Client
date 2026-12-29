@@ -29,6 +29,13 @@ import java.util.List;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class TitleScreenCredits {
+    private static final MutableComponent CLIENT_CREDIT = Component.literal("Rewind Client")
+        .withStyle(ChatFormatting.WHITE)
+        .append(Component.literal(" by ").withStyle(ChatFormatting.GRAY))
+        .append(Component.literal("rewind").withStyle(ChatFormatting.WHITE))
+        .append(Component.literal(" build on ").withStyle(ChatFormatting.GRAY))
+        .append(Component.literal("Meteor Client").withStyle(ChatFormatting.WHITE))
+        .append(Component.literal(".").withStyle(ChatFormatting.GRAY));
     private static final List<Credit> credits = new ArrayList<>();
     private static boolean initialized;
 
@@ -106,6 +113,10 @@ public class TitleScreenCredits {
         if (!initialized) init();
 
         int y = 3;
+        int clientX = mc.gui.screen().width - 3 - mc.font.width(CLIENT_CREDIT);
+        graphics.text(mc.font, CLIENT_CREDIT, clientX, y, -1);
+        y += mc.font.lineHeight + 2;
+
         for (Credit credit : credits) {
             synchronized (credit.text) {
                 int x = mc.gui.screen().width - 3 - mc.font.width(credit.text);
@@ -119,7 +130,7 @@ public class TitleScreenCredits {
 
     public static boolean onClicked(double mouseX, double mouseY) {
         if (!initialized) init();
-        int y = 3;
+        int y = 3 + mc.font.lineHeight + 2;
         for (Credit credit : credits) {
             int width;
             synchronized (credit.text) {
