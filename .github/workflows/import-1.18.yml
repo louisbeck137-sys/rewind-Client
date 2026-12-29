@@ -81,16 +81,18 @@ jobs:
               1,
           )
 
-          archive_marker = '    maven {\\n        name = "meteor-maven-snapshots"'
-          archive_repo = (
-              '    maven {\\n'
-              '        name = "meteor-archive"\\n'
-              '        url = "https://maninmyvan.github.io/meteor-archive/maven/releases"\\n'
-              '    }\\n'
-          )
-          if archive_marker not in data:
-              raise SystemExit("Could not find the historical Meteor snapshots repository.")
-          data = data.replace(archive_marker, archive_repo + archive_marker, 1)
+          archive_pattern = r'(?m)^    maven \\{\\s*name = "meteor-maven-snapshots"'
+          archive_repo = "\\n".join([
+              '    maven {',
+              '        name = "meteor-archive"',
+              '        url = "https://maninmyvan.github.io/meteor-archive/maven/releases"',
+              '    }',
+              '    maven {',
+              '        name = "meteor-maven-snapshots"',
+          ])
+          data, count = re.subn(archive_pattern, lambda _: archive_repo, data, count=1)
+          if count != 1:
+              raise SystemExit("Could not add the historical Meteor archive repository.")
 
           data, count = re.subn(
               r'(?m)^\s*modImplementation\s+"baritone:baritone:.*"$',
