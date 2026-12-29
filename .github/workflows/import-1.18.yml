@@ -303,8 +303,6 @@ jobs:
                     files: build/libs/rewind-client-v1.0.jar
                     fail_on_unmatched_files: true
                     make_latest: false
-                  env:
-                    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUILD_WORKFLOW
 
           chmod +x ./gradlew
