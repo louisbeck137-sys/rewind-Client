@@ -1,0 +1,145 @@
+plugins {
+    id 'fabric-loom' version '0.10-SNAPSHOT'
+    id 'maven-publish'
+    id 'com.github.johnrengelman.shadow' version '7.1.2'
+}
+
+sourceCompatibility = targetCompatibility = JavaVersion.VERSION_17
+
+archivesBaseName = project.archives_base_name
+version = project.mod_version + (System.getenv("CIRCLE_BUILD_NUM") != null ? ("-" + System.getenv("CIRCLE_BUILD_NUM")) : "")
+group = project.maven_group
+
+repositories {
+    maven {
+		name = "meteor-maven"
+		url = "https://maven.meteordev.org/releases/"
+	}
+    maven {
+        name = "meteor-archive"
+        url = "https://maninmyvan.github.io/meteor-archive/maven/releases"
+    }
+    maven {
+        name = "meteor-maven-snapshots"
+        url = "https://maven.meteordev.org/snapshots"
+    }
+}
+
+dependencies {
+	def library = { id ->
+		implementation(id) { exclude group: "org.slf4j" }
+		shadow(id) { exclude group: "org.slf4j" }
+	}
+
+	// Fabric
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Compat fixes
+    modCompileOnly fabricApi.module("fabric-renderer-indigo", project.api_version)
+    modCompileOnly files("libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar")
+    modCompileOnly files("libs/canvas-fabric-mc118-1.0.2397.jar")
+
+	// Baritone integration
+    modImplementation files("libs/baritone-1.18.2-SNAPSHOT.jar")
+    include files("libs/baritone-1.18.2-SNAPSHOT.jar")
+
+    // Libraries
+    library "meteordevelopment:orbit:${project.orbit_version}"
+    library "meteordevelopment:starscript:${project.starscript_version}"
+    library "meteordevelopment:discord-ipc:${project.discordipc_version}"
+    library "org.reflections:reflections:${project.reflections_version}"
+
+    // Launch sub project
+    shadow project(":launch")
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/meteor-client.accesswidener")
+}
+
+shadowJar {
+    from "LICENSE"
+    from "LICENSE-BARITONE"
+    configurations = [project.configurations.shadow]
+}
+
+processResources {
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version,
+               "devbuild": System.getenv("CIRCLE_BUILD_NUM") ?: "",
+               "commit": project.findProperty("commit") ?: ""
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding("UTF-8")
+}
+
+jar {
+	from "LICENSE"
+
+	manifest {
+		attributes("Main-Class": "meteordevelopment.meteorclient.Main")
+	}
+}
+
+remapJar {
+	dependsOn shadowJar
+	input.set(shadowJar.archiveFile)
+}
+
+javadoc {
+    options.addStringOption('Xdoclint:none', '-quiet')
+    options.encoding = "UTF-8"
+}
+
+task sourcesJar(type: Jar, dependsOn: classes) {
+    archiveClassifier.set("sources")
+	from sourceSets.main.allSource
+}
+
+task javadocJar(type: Jar) {
+    archiveClassifier.set("javadoc")
+    from javadoc
+}
+
+publishing {
+    publications {
+        java(MavenPublication) {
+            artifactId = "meteor-client"
+            version = System.getenv("CIRCLE_BUILD_NUM") == null ? project.mod_version : "SNAPSHOT"
+
+            artifact(remapJar) {
+                builtBy remapJar
+            }
+
+            artifact(sourcesJar) {
+                builtBy remapSourcesJar
+            }
+
+            artifact(javadocJar) {
+                builtBy javadocJar
+            }
+        }
+    }
+
+    repositories {
+        maven {
+            name = "meteor-maven"
+            url = System.getenv("CIRCLE_BUILD_NUM") == null ? "https://maven.meteordev.org" : "https://maven.meteordev.org/snapshots"
+
+            credentials {
+                username = System.getenv("MAVEN_METEOR_ALIAS")
+                password = System.getenv("MAVEN_METEOR_TOKEN")
+            }
+
+            authentication {
+                basic(BasicAuthentication)
+            }
+        }
+    }
+}
+
+apply from: "scripts/packetutils.gradle"

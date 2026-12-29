@@ -1,0 +1,23 @@
+Rewind Client upstream attribution
+==================================
+
+Rewind Client is a modified version of Meteor Client.
+
+Upstream: https://github.com/MeteorDevelopment/meteor-client
+Upstream commit: 041f32533405220d27971e9011df7c077e7b8a06
+
+Original copyright: Copyright (c) Meteor Development.
+Individual source-file copyright notices are preserved.
+
+License: GNU General Public License version 3.0 (GPL-3.0). See LICENSE.
+
+Rewind modifications: product metadata, Gradle artifact name, GUI theme label, logger/window branding, language labels, and title-screen credit display.
+
+Bundled Baritone component:
+Project: https://github.com/MeteorDevelopment/baritone
+Historical source commit: 515a8ca5c66e0b64a11f3677b0386ce19ec71ef0
+Pinned binary archive: https://github.com/ManInMyVan/meteor-archive
+Archive commit: 98e1d6d7c4c685ccde76e1d09934dd2a446346d9
+Git blob ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba
+License: GNU Lesser General Public License version 3.0 (LGPL-3.0). See LICENSE-BARITONE.
+Compile-only renderer API references (not redistributed): Sodium mc1.18.2-0.4.1 and Canvas Renderer fabric-mc118-1.0.2397.

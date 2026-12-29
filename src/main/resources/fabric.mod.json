@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "name": "Rewind Client",
+  "id": "meteor-client",
+  "version": "${version}",
+  "description": "A Minecraft Fabric utility client based on Meteor Client.",
+  "authors": [
+    "rewind",
+    "MineGame159",
+    "squidoodly",
+    "seasnail"
+  ],
+  "contact": {
+    "homepage": "https://github.com/louisbeck137-sys/rewind-Client",
+    "issues": "https://github.com/louisbeck137-sys/rewind-Client/issues",
+    "sources": "https://github.com/louisbeck137-sys/rewind-Client",
+    "discord": "https://meteorclient.com/discord"
+  },
+  "license": "GPL-3.0",
+  "icon": "assets/meteor-client/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "meteordevelopment.meteorclient.MeteorClient"
+    ]
+  },
+  "mixins": [
+    "meteor-client.mixins.json",
+    "meteor-client-baritone.mixins.json",
+    "meteor-client-indigo.mixins.json",
+    "meteor-client-sodium.mixins.json",
+    "meteor-client-canvas.mixins.json"
+  ],
+  "accessWidener": "meteor-client.accesswidener",
+  "custom": {
+    "meteor-client:devbuild": "${devbuild}",
+    "meteor-client:color": "145,61,226",
+    "meteor-client:commit": "${commit}",
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://meteorclient.com/discord"
+      }
+    },
+    "rewind-client:upstream": "https://github.com/MeteorDevelopment/meteor-client",
+    "rewind-client:upstream_commit": "041f32533405220d27971e9011df7c077e7b8a06",
+    "rewind-client:baritone": "https://github.com/MeteorDevelopment/baritone",
+    "rewind-client:baritone_archive_commit": "98e1d6d7c4c685ccde76e1d09934dd2a446346d9",
+    "rewind-client:sodium_version": "mc1.18.2-0.4.1",
+    "rewind-client:canvas_version": "fabric-mc118-1.0.2397"
+  },
+  "depends": {
+    "java": ">=17",
+    "minecraft": ">=1.18.2",
+    "fabricloader": ">=0.13.2"
+  },
+  "breaks": {
+    "optifabric": "*"
+  }
+}
