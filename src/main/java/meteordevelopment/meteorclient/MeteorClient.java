@@ -169,14 +169,33 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     private void toggleGui() {
-        if (Utils.canCloseGui()) mc.gui.screen().onClose();
-        else if (Utils.canOpenGui()) Tabs.get().getFirst().openScreen(GuiThemes.get());
+        if (Utils.canCloseGui()) {
+            mc.gui.screen().onClose();
+            return;
+        }
+
+        if (!Utils.canOpenGui()) return;
+
+        var theme = GuiThemes.get();
+        if (theme == null) {
+            LOG.error("Cannot open ClickGUI because no GUI theme has been initialized.");
+            return;
+        }
+
+        var tabs = Tabs.get();
+        if (tabs.isEmpty()) {
+            LOG.error("Cannot open ClickGUI because no GUI tabs have been registered.");
+            return;
+        }
+
+        tabs.getFirst().openScreen(theme);
     }
 
     // Hide HUD
 
     public static boolean shouldHideHud() {
-        if (!GuiThemes.get().hideHUD()) return false;
+        var theme = GuiThemes.get();
+        if (theme == null || !theme.hideHUD()) return false;
 
         Screen screen = mc.gui.screen();
         if (!(screen instanceof WidgetScreen)) return false;
