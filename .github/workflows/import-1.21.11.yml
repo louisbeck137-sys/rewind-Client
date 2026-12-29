@@ -38,7 +38,8 @@ jobs:
           git switch -c "$TARGET_BRANCH"
           git rm -rf .
           git checkout "$UPSTREAM_SHA" -- .
-          git checkout HEAD -- .github
+          rm -rf .github
+git checkout HEAD -- .github
 
           python3 - <<'PY'
           import json
