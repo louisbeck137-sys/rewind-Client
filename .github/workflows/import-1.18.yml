@@ -135,7 +135,7 @@ jobs:
               + "\nThe build includes a pinned Meteor Baritone 1.18.2 artifact from "
                 "ManInMyVan/meteor-archive. The archive commit and Git blob ID are "
                 "recorded in NOTICE and verified during every build. Baritone is "
-                "licensed under LGPL-3.0; see LICENSE-BARITONE.\n",
+                "licensed under LGPL-3.0; see LICENSE-BARITONE.\n"
                 "Sodium 0.4.1 and Canvas Renderer 1.0.2397 are compile-only APIs and are not bundled.\n",
               encoding="utf-8",
           )
@@ -150,7 +150,7 @@ jobs:
                 "Archive commit: 98e1d6d7c4c685ccde76e1d09934dd2a446346d9\n"
                 "Git blob ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba\n"
                 "License: GNU Lesser General Public License version 3.0 (LGPL-3.0). "
-                "See LICENSE-BARITONE.\n",
+                "See LICENSE-BARITONE.\n"
                 "Compile-only renderer API references (not redistributed): Sodium mc1.18.2-0.4.1 "
                 "and Canvas Renderer fabric-mc118-1.0.2397.\n",
               encoding="utf-8",
