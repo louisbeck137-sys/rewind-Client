@@ -13,7 +13,7 @@ import net.minecraft.client.gui.screens.Screen;
 
 public class ModulesTab extends Tab {
     public ModulesTab() {
-        super("Modules");
+        super("Interface");
     }
 
     @Override
