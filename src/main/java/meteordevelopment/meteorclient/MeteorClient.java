@@ -7,7 +7,6 @@ package meteordevelopment.meteorclient;
 
 import meteordevelopment.meteorclient.addons.AddonManager;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
-import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.gui.GuiThemes;
@@ -150,15 +149,15 @@ public class MeteorClient implements ClientModInitializer {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
+        // Consume the registered Minecraft key mapping instead of matching the raw key event.
+        // This keeps the ClickGUI bind reliable across keyboard layouts and input backends.
+        boolean openGuiPressed = KeyBinds.OPEN_GUI.consumeClick();
+        if (openGuiPressed && mc.gui.overlay() == null) {
+            toggleGui();
+        }
+
         if (mc.gui.screen() == null && mc.gui.overlay() == null && KeyBinds.OPEN_COMMANDS.consumeClick()) {
             mc.gui.setScreen(new ChatScreen(Config.get().prefix.get(), true));
-        }
-    }
-
-    @EventHandler
-    private void onKey(KeyInputEvent event) {
-        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matches(event.input)) {
-            toggleGui();
         }
     }
 
@@ -170,14 +169,33 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     private void toggleGui() {
-        if (Utils.canCloseGui()) mc.gui.screen().onClose();
-        else if (Utils.canOpenGui()) Tabs.get().getFirst().openScreen(GuiThemes.get());
+        if (Utils.canCloseGui()) {
+            mc.gui.screen().onClose();
+            return;
+        }
+
+        if (!Utils.canOpenGui()) return;
+
+        var theme = GuiThemes.get();
+        if (theme == null) {
+            LOG.error("Cannot open ClickGUI because no GUI theme has been initialized.");
+            return;
+        }
+
+        var tabs = Tabs.get();
+        if (tabs.isEmpty()) {
+            LOG.error("Cannot open ClickGUI because no GUI tabs have been registered.");
+            return;
+        }
+
+        tabs.getFirst().openScreen(theme);
     }
 
     // Hide HUD
 
     public static boolean shouldHideHud() {
-        if (!GuiThemes.get().hideHUD()) return false;
+        var theme = GuiThemes.get();
+        if (theme == null || !theme.hideHUD()) return false;
 
         Screen screen = mc.gui.screen();
         if (!(screen instanceof WidgetScreen)) return false;

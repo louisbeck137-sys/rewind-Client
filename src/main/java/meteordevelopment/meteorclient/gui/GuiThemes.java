@@ -46,7 +46,8 @@ public class GuiThemes {
             }
         }
 
-        if (theme == null) select("Meteor");
+        // Fall back to the first registered theme. The Rewind theme is not named "Meteor".
+        if (theme == null && !themes.isEmpty()) select(themes.get(0).name);
     }
 
     public static void add(GuiTheme theme) {
