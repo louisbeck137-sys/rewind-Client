@@ -8,13 +8,13 @@ plugins {
 val archivesBaseName = providers.gradleProperty("archives_base_name").get()
 val mavenGroup = providers.gradleProperty("maven_group").get()
 val runErrorProne = providers.gradleProperty("errorprone").isPresent
+val clientVersion = providers.gradleProperty("client_version").get()
 
 base {
     archivesName = archivesBaseName
     group = mavenGroup
 
-    val suffix = providers.gradleProperty("build_number").getOrElse("local")
-    version = "${libs.versions.minecraft.get()}-$suffix"
+    version = clientVersion
 }
 
 repositories {
