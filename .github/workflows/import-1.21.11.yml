@@ -39,7 +39,7 @@ jobs:
           git rm -rf .
           git checkout "$UPSTREAM_SHA" -- .
           rm -rf .github
-git checkout HEAD -- .github
+          git checkout HEAD -- .github
 
           python3 - <<'PY'
           import json
