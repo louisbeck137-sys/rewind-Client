@@ -15,7 +15,7 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screen.Screen;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -50,7 +50,7 @@ public class GuiTab extends Tab {
             themeW.action = () -> {
                 GuiThemes.select(themeW.get());
 
-                mc.gui.setScreen(null);
+                mc.setScreen(null);
                 tab.openScreen(GuiThemes.get());
             };
 
@@ -60,7 +60,7 @@ public class GuiTab extends Tab {
             WButton reset = opts.add(theme.button("Reset Colors")).right().widget();
             reset.action = () -> {
                 theme.settings.reset();
-                mc.gui.setScreen(null);
+                mc.setScreen(null);
                 tab.openScreen(GuiThemes.get());
             };
 

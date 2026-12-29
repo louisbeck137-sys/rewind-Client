@@ -12,10 +12,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.settings.Settings;
-import net.minecraft.commands.suggestions.SuggestionContext;
-import net.minecraft.resources.Identifier;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.command.CommandSource;
+import net.minecraft.util.Identifier;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -30,8 +28,7 @@ public class SettingValueArgumentType implements ArgumentType<String> {
         return context.getArgument("value", String.class);
     }
 
-    private SettingValueArgumentType() {
-    }
+    private SettingValueArgumentType() {}
 
     @Override
     public String parse(StringReader reader) throws CommandSyntaxException {
@@ -46,31 +43,15 @@ public class SettingValueArgumentType implements ArgumentType<String> {
 
         try {
             setting = SettingArgumentType.get(context);
-        } catch (CommandSyntaxException _) {
+        } catch (CommandSyntaxException ignored) {
             return Suggestions.empty();
         }
 
-        return suggest(builder, setting);
-    }
-
-    public static <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder, Settings settings) {
-        Setting<?> setting;
-
-        try {
-            setting = SettingArgumentType.get(context, settings);
-        } catch (CommandSyntaxException _) {
-            return Suggestions.empty();
-        }
-
-        return suggest(builder, setting);
-    }
-
-    public static CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder, @NonNull Setting<?> setting) {
         Iterable<Identifier> identifiers = setting.getIdentifierSuggestions();
         if (identifiers != null) {
-            return SuggestionContext.suggestResource(identifiers, builder);
+            return CommandSource.suggestIdentifiers(identifiers, builder);
         }
 
-        return SuggestionContext.suggest(setting.getSuggestions(), builder);
+        return CommandSource.suggestMatching(setting.getSuggestions(), builder);
     }
 }

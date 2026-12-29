@@ -1,73 +1,63 @@
 package meteordevelopment.meteorclient.utils.render.postprocess;
 
-import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
-import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.renderer.DynamicGpuDataStorage;
-import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
-import org.jspecify.annotations.NonNull;
+import meteordevelopment.meteorclient.utils.render.CustomOutlineVertexConsumerProvider;
+import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.entity.Entity;
 
 import java.nio.ByteBuffer;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
+import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 public abstract class PostProcessShader {
-    protected final RenderPipeline pipeline;
-    public final RenderTarget framebuffer;
+    public CustomOutlineVertexConsumerProvider vertexConsumerProvider;
+    public Framebuffer framebuffer;
+    protected RenderPipeline pipeline;
 
-    protected PostProcessShader(RenderPipeline pipeline) {
+    public void init(RenderPipeline pipeline) {
+        if (vertexConsumerProvider == null) vertexConsumerProvider = new CustomOutlineVertexConsumerProvider();
+        if (framebuffer == null) framebuffer = new SimpleFramebuffer(MeteorClient.NAME + " PostProcessShader", mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), true);
+
         this.pipeline = pipeline;
-        this.framebuffer = new TextureTarget(MeteorClient.NAME + " PostProcessShader " + this.getClass().getSimpleName(), mc.getWindow().getWidth(), mc.getWindow().getHeight(),
-            GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
     }
 
     protected abstract boolean shouldDraw();
+    public abstract boolean shouldDraw(Entity entity);
 
-    protected void preDraw() {
-    }
-
-    protected void postDraw() {
-    }
+    protected void preDraw() {}
+    protected void postDraw() {}
 
     protected abstract void setupPass(MeshRenderer renderer);
 
-    public void clearTexture() {
-        if (this.shouldDraw()) {
-            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(framebuffer.getColorTexture(),
-                GuiRenderer.CLEAR_COLOR);
-        }
+    public boolean beginRender() {
+        return shouldDraw();
     }
 
-    public void submitVertices(Runnable draw) {
+    public void endRender(Runnable draw) {
         if (!shouldDraw()) return;
 
         preDraw();
         draw.run();
         postDraw();
-    }
-
-    public void render() {
-        if (!shouldDraw()) return;
 
         var renderer = MeshRenderer.begin()
-            .attachments(mc.gameRenderer.mainRenderTarget())
+            .attachments(mc.getFramebuffer())
             .pipeline(pipeline)
             .fullscreen()
-            .uniform("PostData", UNIFORM_STORAGE.writeData(new UniformData(
-                (float) mc.getWindow().getWidth(), (float) mc.getWindow().getHeight(),
-                (float) Blaze3D.getTime()
+            .uniform("PostData", UNIFORM_STORAGE.write(new UniformData(
+                (float) mc.getWindow().getFramebufferWidth(), (float) mc.getWindow().getFramebufferHeight(),
+                (float) glfwGetTime()
             )))
-            .sampler("u_Texture", framebuffer.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            .sampler("u_Texture", framebuffer.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
 
         setupPass(renderer);
 
@@ -86,16 +76,15 @@ public abstract class PostProcessShader {
         .putFloat()
         .get();
 
-    // todo what should usage be? not just here but everywhere else also
-    private static final DynamicGpuDataStorage<UniformData> UNIFORM_STORAGE = new DynamicGpuDataStorageMapped<>("Meteor - Post UBO", UNIFORM_SIZE, GpuBuffer.USAGE_UNIFORM, 16);
+    private static final DynamicUniformStorage<UniformData> UNIFORM_STORAGE = new DynamicUniformStorage<>("Meteor - Post UBO", UNIFORM_SIZE, 16);
 
     public static void flipFrame() {
-        UNIFORM_STORAGE.endFrame();
+        UNIFORM_STORAGE.clear();
     }
 
-    private record UniformData(float sizeX, float sizeY, float time) implements DynamicGpuDataStorage.DynamicGpuData {
+    private record UniformData(float sizeX, float sizeY, float time) implements DynamicUniformStorage.Uploadable {
         @Override
-        public void write(@NonNull ByteBuffer buffer) {
+        public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
                 .putVec2(sizeX, sizeY)
                 .putFloat(time);

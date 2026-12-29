@@ -8,16 +8,15 @@ package meteordevelopment.meteorclient.systems;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.files.StreamUtils;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
-import net.minecraft.ReportedException;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.util.crash.CrashException;
 import org.apache.commons.io.FilenameUtils;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -39,42 +38,32 @@ public abstract class System<T> implements ISerializable<T> {
         }
     }
 
-    public void init() {
-    }
+    public void init() {}
 
     public void save(File folder) {
         File file = getFile();
         if (file == null) return;
 
-        CompoundTag tag = toTag();
+        NbtCompound tag = toTag();
         if (tag == null) return;
 
-        if (folder != null) file = new File(folder, file.getName());
-
-        Path tempFile = null;
         try {
-            Files.createDirectories(file.toPath().getParent());
+            File tempFile = File.createTempFile(MeteorClient.MOD_ID, file.getName());
+            NbtIo.write(tag, tempFile.toPath());
 
-            // The temp file has to live next to the target, otherwise the move crosses a filesystem
-            // boundary and falls back to a copy that replaces the old file in place
-            tempFile = Files.createTempFile(file.toPath().getParent(), file.getName(), ".tmp");
-            NbtIo.write(tag, tempFile);
+            if (folder != null) file = new File(folder, file.getName());
+
+            file.getParentFile().mkdirs();
 
             try {
-                Files.move(tempFile, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException _) {
-                StreamUtils.copy(tempFile.toFile(), file);
+                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                StreamUtils.copy(tempFile, file);
             }
+
+            tempFile.delete();
         } catch (IOException e) {
             MeteorClient.LOG.error("Error saving {}. Possibly corrupted?", this.name, e);
-        } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException e) {
-                    MeteorClient.LOG.warn("Failed to delete temporary file '{}'.", tempFile, e);
-                }
-            }
         }
     }
 
@@ -92,13 +81,13 @@ public abstract class System<T> implements ISerializable<T> {
             if (file.exists()) {
                 try {
                     fromTag(NbtIo.read(file.toPath()));
-                } catch (ReportedException e) {
+                } catch (CrashException e) {
                     String backupName = FilenameUtils.removeExtension(file.getName()) + "-" + ZonedDateTime.now().format(DATE_TIME_FORMATTER) + ".backup.nbt";
                     File backup = new File(file.getParentFile(), backupName);
 
                     try {
                         Files.move(file.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                    } catch (AtomicMoveNotSupportedException _) {
+                    } catch (AtomicMoveNotSupportedException ex) {
                         StreamUtils.copy(file, backup);
                     }
 
@@ -124,12 +113,12 @@ public abstract class System<T> implements ISerializable<T> {
     }
 
     @Override
-    public CompoundTag toTag() {
+    public NbtCompound toTag() {
         return null;
     }
 
     @Override
-    public T fromTag(CompoundTag tag) {
+    public T fromTag(NbtCompound tag) {
         return null;
     }
 }

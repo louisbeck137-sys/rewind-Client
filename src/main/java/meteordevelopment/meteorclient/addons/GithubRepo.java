@@ -7,7 +7,7 @@ package meteordevelopment.meteorclient.addons;
 
 import meteordevelopment.meteorclient.utils.network.Http;
 
-import org.jspecify.annotations.Nullable;
+import javax.annotation.Nullable;
 
 public record GithubRepo(String owner, String name, String branch, @Nullable String accessToken) {
     public GithubRepo(String owner, String name, @Nullable String accessToken) {

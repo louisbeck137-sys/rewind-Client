@@ -1,14 +1,14 @@
 Rewind Client upstream attribution
-==================================
+===================================
 
 Rewind Client is a modified version of Meteor Client.
 
 Upstream: https://github.com/MeteorDevelopment/meteor-client
-Upstream commit: d55aa7ab3a5f44d4d2d150abc4af78d5ae8ffda7
+Upstream commit: 4d24e0223c4895f41a33025acbc1c909a764a1d4
 
 Original copyright: Copyright (c) Meteor Development.
 Individual source-file copyright notices are preserved.
 
 License: GNU General Public License version 3.0 (GPL-3.0). See LICENSE.
 
-Rewind modifications: product metadata, build artifact name, GUI theme label, and removal of the upstream core-client credit line from the Minecraft title screen.
+Rewind modifications: client metadata, build artifact naming, GUI theme label, and replacement of the upstream core-client title-screen credit with the Rewind Client credit.

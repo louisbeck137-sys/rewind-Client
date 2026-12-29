@@ -1,28 +1,34 @@
 package meteordevelopment.meteorclient.utils.render.postprocess;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import meteordevelopment.meteorclient.mixininterface.ILevelRenderer;
-import net.minecraft.world.entity.Entity;
+import com.mojang.blaze3d.systems.RenderSystem;
+import meteordevelopment.meteorclient.mixininterface.IWorldRenderer;
+
+import java.util.OptionalInt;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public abstract class EntityShader extends PostProcessShader {
-    protected EntityShader(RenderPipeline pipeline) {
-        super(pipeline);
-    }
+    @Override
+    public boolean beginRender() {
+        if (super.beginRender()) {
+            RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Meteor EntityShader", framebuffer.getColorAttachmentView(), OptionalInt.of(0)).close();
+            return true;
+        }
 
-    public abstract boolean shouldDraw(Entity entity);
+        return false;
+    }
 
     @Override
     protected void preDraw() {
-        ((ILevelRenderer) mc.levelRenderer).meteor$pushEntityOutlineFramebuffer(framebuffer);
+        ((IWorldRenderer) mc.worldRenderer).meteor$pushEntityOutlineFramebuffer(framebuffer);
     }
 
     @Override
     protected void postDraw() {
-        ((ILevelRenderer) mc.levelRenderer).meteor$popEntityOutlineFramebuffer();
+        ((IWorldRenderer) mc.worldRenderer).meteor$popEntityOutlineFramebuffer();
     }
 
-    public void submitVertices() {
+    public void endRender() {
+        endRender(() -> vertexConsumerProvider.draw());
     }
 }

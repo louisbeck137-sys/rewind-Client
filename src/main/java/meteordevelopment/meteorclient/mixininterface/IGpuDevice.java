@@ -5,8 +5,7 @@
 
 package meteordevelopment.meteorclient.mixininterface;
 
-
-import com.mojang.renderpearl.backend.api.RenderPassBackend;
+import com.mojang.blaze3d.systems.RenderPass;
 
 public interface IGpuDevice {
     /**
@@ -21,5 +20,5 @@ public interface IGpuDevice {
      */
     @Deprecated
     @SuppressWarnings("DeprecatedIsStillUsed")
-    void meteor$onCreateRenderPass(RenderPassBackend backend);
+    void meteor$onCreateRenderPass(RenderPass pass);
 }

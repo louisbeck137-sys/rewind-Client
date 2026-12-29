@@ -7,23 +7,23 @@ package meteordevelopment.meteorclient.settings;
 
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import meteordevelopment.meteorclient.utils.network.PacketUtils;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.PacketType;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
+import net.minecraft.network.packet.Packet;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-public class PacketListSetting extends Setting<Set<PacketType<? extends @NonNull Packet<?>>>> {
-    public final Predicate<PacketType<? extends @NonNull Packet<?>>> filter;
+public class PacketListSetting extends Setting<Set<Class<? extends Packet<?>>>> {
+    public final Predicate<Class<? extends Packet<?>>> filter;
+    private static List<String> suggestions;
 
-    public PacketListSetting(String name, String description, Set<PacketType<? extends @NonNull Packet<?>>> defaultValue, Consumer<Set<PacketType<? extends @NonNull Packet<?>>>> onChanged, Consumer<Setting<Set<PacketType<? extends @NonNull Packet<?>>>>> onModuleActivated, Predicate<PacketType<? extends @NonNull Packet<?>>> filter, IVisible visible) {
+    public PacketListSetting(String name, String description, Set<Class<? extends Packet<?>>> defaultValue, Consumer<Set<Class<? extends Packet<?>>>> onChanged, Consumer<Setting<Set<Class<? extends Packet<?>>>>> onModuleActivated, Predicate<Class<? extends Packet<?>>> filter, IVisible visible) {
         super(name, description, defaultValue, onChanged, onModuleActivated, visible);
 
         this.filter = filter;
@@ -35,38 +35,47 @@ public class PacketListSetting extends Setting<Set<PacketType<? extends @NonNull
     }
 
     @Override
-    protected Set<PacketType<? extends @NonNull Packet<?>>> parseImpl(String str) {
+    protected Set<Class<? extends Packet<?>>> parseImpl(String str) {
         String[] values = str.split(",");
-        Set<PacketType<? extends @NonNull Packet<?>>> packets = new ObjectOpenHashSet<>(values.length);
+        Set<Class<? extends Packet<?>>> packets = new ObjectOpenHashSet<>(values.length);
 
         try {
             for (String value : values) {
-                PacketType<? extends @NonNull Packet<?>> packet = PacketUtils.getPacket(value.trim());
+                Class<? extends Packet<?>> packet = PacketUtils.getPacket(value.trim());
                 if (packet != null && (filter == null || filter.test(packet))) packets.add(packet);
             }
-        } catch (Exception _) {
-        }
+        } catch (Exception ignored) {}
 
         return packets;
     }
 
     @Override
-    protected boolean isValueValid(Set<PacketType<? extends @NonNull Packet<?>>> value) {
+    protected boolean isValueValid(Set<Class<? extends Packet<?>>> value) {
         return true;
     }
 
     @Override
-    public Iterable<String> getSuggestions() {
-        return filter == null
-            ? PacketUtils.getPackets().stream().map(PacketType::toString).toList()
-            : PacketUtils.getPackets().stream().filter(filter).map(PacketType::toString).toList();
+    public List<String> getSuggestions() {
+        if (suggestions == null) {
+            suggestions = new ArrayList<>(PacketUtils.getC2SPackets().size() + PacketUtils.getS2CPackets().size());
+
+            for (Class<? extends Packet<?>> packet : PacketUtils.getC2SPackets()) {
+                suggestions.add(PacketUtils.getName(packet));
+            }
+
+            for (Class<? extends Packet<?>> packet : PacketUtils.getS2CPackets()) {
+                suggestions.add(PacketUtils.getName(packet));
+            }
+        }
+
+        return suggestions;
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
-        ListTag valueTag = new ListTag();
-        for (PacketType<? extends @NonNull Packet<?>> packet : get()) {
-            valueTag.add(StringTag.valueOf(packet.toString()));
+    public NbtCompound save(NbtCompound tag) {
+        NbtList valueTag = new NbtList();
+        for (Class<? extends Packet<?>> packet : get()) {
+            valueTag.add(NbtString.of(PacketUtils.getName(packet)));
         }
         tag.put("value", valueTag);
 
@@ -74,13 +83,13 @@ public class PacketListSetting extends Setting<Set<PacketType<? extends @NonNull
     }
 
     @Override
-    public Set<PacketType<? extends @NonNull Packet<?>>> load(CompoundTag tag) {
+    public Set<Class<? extends Packet<?>>> load(NbtCompound tag) {
         get().clear();
 
-        Tag valueTag = tag.get("value");
-        if (valueTag instanceof ListTag listTag) {
-            for (Tag t : listTag) {
-                PacketType<? extends @NonNull Packet<?>> packet = PacketUtils.getPacket(t.asString().orElse(""));
+        NbtElement valueTag = tag.get("value");
+        if (valueTag instanceof NbtList) {
+            for (NbtElement t : (NbtList) valueTag) {
+                Class<? extends Packet<?>> packet = PacketUtils.getPacket(t.asString().orElse(""));
                 if (packet != null && (filter == null || filter.test(packet))) get().add(packet);
             }
         }
@@ -88,24 +97,16 @@ public class PacketListSetting extends Setting<Set<PacketType<? extends @NonNull
         return get();
     }
 
-    public static class Builder extends SettingBuilder<Builder, Set<PacketType<? extends @NonNull Packet<?>>>, PacketListSetting> {
-        private Predicate<PacketType<? extends @NonNull Packet<?>>> filter;
+    public static class Builder extends SettingBuilder<Builder, Set<Class<? extends Packet<?>>>, PacketListSetting> {
+        private Predicate<Class<? extends Packet<?>>> filter;
 
         public Builder() {
             super(new ObjectOpenHashSet<>(0));
         }
 
-        public Builder filter(Predicate<PacketType<? extends @NonNull Packet<?>>> filter) {
+        public Builder filter(Predicate<Class<? extends Packet<?>>> filter) {
             this.filter = filter;
             return this;
-        }
-
-        public Builder clientbound() {
-            return filter(type -> type.flow() == PacketFlow.CLIENTBOUND);
-        }
-
-        public Builder serverbound() {
-            return filter(type -> type.flow() == PacketFlow.SERVERBOUND);
         }
 
         @Override

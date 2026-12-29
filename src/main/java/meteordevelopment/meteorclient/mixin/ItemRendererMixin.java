@@ -5,22 +5,23 @@
 
 package meteordevelopment.meteorclient.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.NoRender;
-import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.item.ItemRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-@Mixin(ItemFeatureRenderer.class)
+@Mixin(ItemRenderer.class)
 public abstract class ItemRendererMixin {
-    @ModifyExpressionValue(method = "prepareMainSubmit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit;foilType()Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;"))
-    private ItemStackRenderState.FoilType modifyEnchant(ItemStackRenderState.FoilType foilType) {
-        if (Modules.get().get(NoRender.class).noEnchantGlint()) {
-            return ItemStackRenderState.FoilType.NONE;
-        }
-
-        return foilType;
+    @ModifyVariable(
+        method = "renderItem(Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;II[ILjava/util/List;Lnet/minecraft/client/render/RenderLayer;Lnet/minecraft/client/render/item/ItemRenderState$Glint;)V",
+        at = @At("HEAD"),
+        argsOnly = true
+    )
+    private static ItemRenderState.Glint modifyEnchant(ItemRenderState.Glint glint) {
+        if (Modules.get().get(NoRender.class).noEnchantGlint()) return ItemRenderState.Glint.NONE;
+        return glint;
     }
 }

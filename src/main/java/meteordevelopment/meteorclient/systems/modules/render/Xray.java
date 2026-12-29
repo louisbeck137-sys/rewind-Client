@@ -11,7 +11,6 @@ import meteordevelopment.meteorclient.events.world.AmbientOcclusionEvent;
 import meteordevelopment.meteorclient.events.world.ChunkOcclusionEvent;
 import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
-import meteordevelopment.meteorclient.mixin.BlockEntityRenderStateAccessor;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -19,15 +18,13 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.irisshaders.iris.api.v0.IrisApi;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidIds;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.BlockView;
 
 import java.util.List;
 
@@ -40,10 +37,8 @@ public class Xray extends Module {
         .name("whitelist")
         .description("Which blocks to show x-rayed.")
         .defaultValue(ORES)
-        .onChanged(_ -> {
-            if (isActive()) {
-                mc.levelExtractor.allChanged();
-            }
+        .onChanged(v -> {
+            if (isActive()) mc.worldRenderer.reload();
         })
         .build()
     );
@@ -54,22 +49,8 @@ public class Xray extends Module {
         .defaultValue(25)
         .range(0, 255)
         .sliderMax(255)
-        .onChanged(_ -> {
-            if (isActive()) {
-                mc.levelExtractor.allChanged();
-            }
-        })
-        .build()
-    );
-
-    private final Setting<FluidOpacity> fluidOpacity = sgGeneral.add(new EnumSetting.Builder<FluidOpacity>()
-        .name("fluid-opacity")
-        .description("Which fluids should use xray opacity.")
-        .defaultValue(FluidOpacity.Both)
-        .onChanged(_ -> {
-            if (isActive()) {
-                mc.levelExtractor.allChanged();
-            }
+        .onChanged(onChanged -> {
+            if (isActive()) mc.worldRenderer.reload();
         })
         .build()
     );
@@ -78,10 +59,8 @@ public class Xray extends Module {
         .name("exposed-only")
         .description("Show only exposed ores.")
         .defaultValue(false)
-        .onChanged(_ -> {
-            if (isActive()) {
-                mc.levelExtractor.allChanged();
-            }
+        .onChanged(onChanged -> {
+            if (isActive()) mc.worldRenderer.reload();
         })
         .build());
 
@@ -91,26 +70,25 @@ public class Xray extends Module {
 
     @Override
     public void onActivate() {
-        mc.levelExtractor.allChanged();
+        mc.worldRenderer.reload();
     }
 
     @Override
     public void onDeactivate() {
-        mc.levelExtractor.allChanged();
+        mc.worldRenderer.reload();
     }
 
     @Override
     public WWidget getWidget(GuiTheme theme) {
-        if (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse())
-            return theme.label("Warning: Due to shaders in use, opacity is overridden to 0.");
+        if (MixinPlugin.isSodiumPresent) return theme.label("Warning: Due to Sodium in use, opacity is overridden to 0.");
+        if (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) return theme.label("Warning: Due to shaders in use, opacity is overridden to 0.");
 
         return null;
     }
 
     @EventHandler
     private void onRenderBlockEntity(RenderBlockEntityEvent event) {
-        BlockState state = ((BlockEntityRenderStateAccessor) event.blockEntityState).meteor$getBlockState();
-        if (getAlpha(state, event.blockEntityState.blockPos) == 0) event.cancel();
+        if (isBlocked(event.blockEntityState.blockState.getBlock(), event.blockEntityState.pos)) event.cancel();
     }
 
     @EventHandler
@@ -123,11 +101,11 @@ public class Xray extends Module {
         event.lightLevel = 1;
     }
 
-    public boolean modifyDrawSide(BlockState state, BlockGetter view, BlockPos pos, Direction facing, boolean returns) {
+    public boolean modifyDrawSide(BlockState state, BlockView view, BlockPos pos, Direction facing, boolean returns) {
         if (!returns && !isBlocked(state.getBlock(), pos)) {
-            BlockPos adjPos = pos.relative(facing);
+            BlockPos adjPos = pos.offset(facing);
             BlockState adjState = view.getBlockState(adjPos);
-            return adjState.getFaceOcclusionShape(facing.getOpposite()) != Shapes.block() || adjState.getBlock() != state.getBlock() || !adjState.isSolidRender() || isBlocked(adjState.getBlock(), adjPos);
+            return adjState.getCullingFace(facing.getOpposite()) != VoxelShapes.fullCube() || adjState.getBlock() != state.getBlock() || !adjState.isOpaqueFullCube() || isBlocked(adjState.getBlock(), adjPos);
         }
 
         return returns;
@@ -140,10 +118,9 @@ public class Xray extends Module {
     public static int getAlpha(BlockState state, BlockPos pos) {
         WallHack wallHack = Modules.get().get(WallHack.class);
         Xray xray = Modules.get().get(Xray.class);
-        Block block = state.getBlock();
 
-        if (wallHack.isActive() && wallHack.blocks.get().contains(block)) {
-            if (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) return 0;
+        if (wallHack.isActive() && wallHack.blocks.get().contains(state.getBlock())) {
+            if (MixinPlugin.isSodiumPresent || (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse())) return 0;
 
             int alpha;
 
@@ -151,42 +128,11 @@ public class Xray extends Module {
             else alpha = wallHack.opacity.get();
 
             return alpha;
-        } else if (xray.isActive() && !wallHack.isActive() && xray.isBlocked(block, pos)) {
-            return (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) ? 0 : xray.opacity.get();
+        }
+        else if (xray.isActive() && !wallHack.isActive() && xray.isBlocked(state.getBlock(), pos)) {
+            return (MixinPlugin.isSodiumPresent || (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse())) ? 0 : xray.opacity.get();
         }
 
         return -1;
-    }
-
-    public static int getFluidAlpha(FluidState state, BlockPos pos) {
-        WallHack wallHack = Modules.get().get(WallHack.class);
-        Xray xray = Modules.get().get(Xray.class);
-        Block fluidBlock = state.createLegacyBlock().getBlock();
-
-        if (wallHack.isActive() && wallHack.blocks.get().contains(fluidBlock)) {
-            if (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) return 0;
-
-            return xray.isActive() ? xray.opacity.get() : wallHack.opacity.get();
-        } else if (xray.isActive() && !wallHack.isActive() && xray.shouldApplyFluidOpacity(state) && xray.isBlocked(fluidBlock, pos)) {
-            return (MixinPlugin.isIrisPresent && IrisApi.getInstance().isShaderPackInUse()) ? 0 : xray.opacity.get();
-        }
-
-        return -1;
-    }
-
-    private boolean shouldApplyFluidOpacity(FluidState state) {
-        return switch (fluidOpacity.get()) {
-            case None -> false;
-            case Water -> state.is(FluidIds.WATER);
-            case Lava -> state.is(FluidIds.LAVA);
-            case Both -> state.is(FluidIds.WATER) || state.is(FluidIds.LAVA);
-        };
-    }
-
-    public enum FluidOpacity {
-        None,
-        Water,
-        Lava,
-        Both
     }
 }

@@ -11,10 +11,10 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.ISerializable;
 import meteordevelopment.meteorclient.utils.render.color.RainbowColors;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -22,8 +22,6 @@ import java.util.List;
 
 public class Settings implements ISerializable<Settings>, Iterable<SettingGroup> {
     private SettingGroup defaultGroup;
-    private boolean invalidate;
-
     public final List<SettingGroup> groups = new ArrayList<>(1);
 
     public void onActivated() {
@@ -63,12 +61,6 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
                 setting.reset();
             }
         }
-
-        invalidate();
-    }
-
-    public void invalidate() {
-        invalidate = true;
     }
 
     public SettingGroup getGroup(String name) {
@@ -93,7 +85,6 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
         groups.add(group);
         return group;
     }
-
     public SettingGroup createGroup(String name) {
         return createGroup(name, true);
     }
@@ -106,7 +97,8 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
 
                 if (setting instanceof ColorSetting) {
                     RainbowColors.addSetting((Setting<SettingColor>) setting);
-                } else if (setting instanceof ColorListSetting) {
+                }
+                else if (setting instanceof ColorListSetting) {
                     RainbowColors.addSettingList((Setting<List<SettingColor>>) setting);
                 }
             }
@@ -119,7 +111,8 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
             for (Setting<?> setting : group) {
                 if (setting instanceof ColorSetting) {
                     RainbowColors.removeSetting((Setting<SettingColor>) setting);
-                } else if (setting instanceof ColorListSetting) {
+                }
+                else if (setting instanceof ColorListSetting) {
                     RainbowColors.removeSettingList((Setting<List<SettingColor>>) setting);
                 }
             }
@@ -127,37 +120,30 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
     }
 
     public void tick(WContainer settings, GuiTheme theme) {
-        if (settings == null) return;
-
         for (SettingGroup group : groups) {
             for (Setting<?> setting : group) {
                 boolean visible = setting.isVisible();
 
                 if (visible != setting.lastWasVisible) {
-                    invalidate();
+                    settings.clear();
+                    settings.add(theme.settings(this)).expandX();
                 }
 
                 setting.lastWasVisible = visible;
             }
         }
-
-        if (invalidate) {
-            settings.clear();
-            settings.add(theme.settings(this)).expandX();
-            invalidate = false;
-        }
     }
 
     @Override
-    public @NonNull Iterator<SettingGroup> iterator() {
+    public @NotNull Iterator<SettingGroup> iterator() {
         return groups.iterator();
     }
 
     @Override
-    public CompoundTag toTag() {
-        CompoundTag tag = new CompoundTag();
+    public NbtCompound toTag() {
+        NbtCompound tag = new NbtCompound();
 
-        ListTag groupsTag = new ListTag();
+        NbtList groupsTag = new NbtList();
         for (SettingGroup group : groups) {
             if (group.wasChanged()) groupsTag.add(group.toTag());
         }
@@ -167,15 +153,15 @@ public class Settings implements ISerializable<Settings>, Iterable<SettingGroup>
     }
 
     @Override
-    public Settings fromTag(CompoundTag tag) {
+    public Settings fromTag(NbtCompound tag) {
         reset();
 
-        ListTag groupsTag = tag.getListOrEmpty("groups");
+        NbtList groupsTag = tag.getListOrEmpty("groups");
 
-        for (Tag t : groupsTag) {
-            CompoundTag groupTag = (CompoundTag) t;
+        for (NbtElement t : groupsTag) {
+            NbtCompound groupTag = (NbtCompound) t;
 
-            SettingGroup sg = getGroup(groupTag.getStringOr("name", ""));
+            SettingGroup sg = getGroup(groupTag.getString("name", ""));
             if (sg != null) sg.fromTag(groupTag);
         }
 

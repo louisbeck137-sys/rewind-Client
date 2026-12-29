@@ -5,13 +5,10 @@
 
 package meteordevelopment.meteorclient.utils.render.postprocess;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import net.minecraft.client.renderer.DynamicGpuDataStorage;
-import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.client.gl.DynamicUniformStorage;
 
 import java.nio.ByteBuffer;
 
@@ -23,20 +20,19 @@ public class OutlineUniforms {
         .putFloat()
         .get();
 
-    private static final DynamicGpuDataStorage<Data> STORAGE = new DynamicGpuDataStorageMapped<>("Meteor - Outline UBO", UNIFORM_SIZE, GpuBuffer.USAGE_UNIFORM, 16);
+    private static final DynamicUniformStorage<Data> STORAGE = new DynamicUniformStorage<>("Meteor - Outline UBO", UNIFORM_SIZE, 16);
 
     public static void flipFrame() {
-        STORAGE.endFrame();
+        STORAGE.clear();
     }
 
     public static GpuBufferSlice write(int width, float fillOpacity, int shapeMode, float glowMultiplier) {
-        return STORAGE.writeData(new Data(width, fillOpacity, shapeMode, glowMultiplier));
+        return STORAGE.write(new Data(width, fillOpacity, shapeMode, glowMultiplier));
     }
 
-    private record Data(int width, float fillOpacity, int shapeMode,
-                        float glowMultiplier) implements DynamicGpuDataStorage.DynamicGpuData {
+    private record Data(int width, float fillOpacity, int shapeMode, float glowMultiplier) implements DynamicUniformStorage.Uploadable {
         @Override
-        public void write(@NonNull ByteBuffer buffer) {
+        public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
                 .putInt(width)
                 .putFloat(fillOpacity)

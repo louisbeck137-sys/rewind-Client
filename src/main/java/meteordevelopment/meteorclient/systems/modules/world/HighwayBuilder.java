@@ -5,15 +5,13 @@
 
 package meteordevelopment.meteorclient.systems.modules.world;
 
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixin.MinecraftMixin;
-import meteordevelopment.meteorclient.mixin.ShulkerBoxMenuAccessor;
-import meteordevelopment.meteorclient.mixininterface.IVec3;
+import meteordevelopment.meteorclient.mixin.ShulkerBoxScreenHandlerAccessor;
+import meteordevelopment.meteorclient.mixininterface.IVec3d;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.settings.*;
@@ -21,8 +19,6 @@ import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.combat.KillAura;
-import meteordevelopment.meteorclient.systems.modules.movement.Velocity;
-import meteordevelopment.meteorclient.systems.modules.movement.speed.Speed;
 import meteordevelopment.meteorclient.systems.modules.player.*;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
@@ -38,43 +34,44 @@ import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.meteorclient.utils.world.Dir;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.ContainerScreen;
-import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.client.player.ClientInput;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.world.Container;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.block.*;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.block.*;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
+import net.minecraft.client.input.Input;
+import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.*;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
+import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.EmptyBlockView;
+import net.minecraft.world.RaycastContext;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 import org.joml.Vector3d;
-import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 
 @SuppressWarnings("ConstantConditions")
@@ -261,7 +258,7 @@ public class HighwayBuilder extends Module {
         .name("blocks-to-place")
         .description("Blocks it is allowed to place.")
         .defaultValue(Blocks.OBSIDIAN)
-        .filter(block -> Block.isShapeFullBlock(block.defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)))
+        .filter(block -> Block.isShapeFullCube(block.getDefaultState().getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN)))
         .build()
     );
 
@@ -444,20 +441,20 @@ public class HighwayBuilder extends Module {
 
     private HorizontalDirection dir, leftDir, rightDir;
 
-    private ClientInput prevInput;
+    private Input prevInput;
     private CustomPlayerInput input;
 
     private State state, lastState;
     private IBlockPosProvider blockPosProvider;
 
-    public Vec3 start;
+    public Vec3d start;
     public int blocksBroken, blocksPlaced;
     private final MBlockPos lastBreakingPos = new MBlockPos();
-    private boolean displayInfo, warned;
+    private boolean displayInfo;
     private boolean suspended = true, inventory = true;
-    private int placeTimer, breakTimer, count, containerId;
+    private int placeTimer, breakTimer, count, syncId;
     private final RestockTask restockTask = new RestockTask(this);
-    private final Set<EndCrystal> ignoreCrystals = new ReferenceOpenHashSet<>();
+    private final ArrayList<EndCrystalEntity> ignoreCrystals = new ArrayList<>();
     public boolean drawingBow;
     public DoubleMineBlock normalMining, packetMining;
 
@@ -482,7 +479,7 @@ public class HighwayBuilder extends Module {
 
         updateVariables();
 
-        dir = HorizontalDirection.get(mc.player.getYRot());
+        dir = HorizontalDirection.get(mc.player.getYaw());
         leftDir = dir.rotateLeftSkipOne();
         rightDir = leftDir.opposite();
 
@@ -491,28 +488,17 @@ public class HighwayBuilder extends Module {
         setState(State.Center);
         lastBreakingPos.set(0, 0, 0);
 
-        start = mc.player.position();
+        start = mc.player.getEntityPos();
         blocksBroken = blocksPlaced = 0;
         displayInfo = true;
         suspended = false;
 
         restockTask.complete();
 
-        if (blocksPerTick.get() > 1 && rotation.get().mine)
-            warning("With rotations enabled, you can break at most 1 block per tick.");
-        if (placementsPerTick.get() > 1 && rotation.get().place)
-            warning("With rotations enabled, you can place at most 1 block per tick.");
+        if (blocksPerTick.get() > 1 && rotation.get().mine) warning("With rotations enabled, you can break at most 1 block per tick.");
+        if (placementsPerTick.get() > 1 && rotation.get().place) warning("With rotations enabled, you can place at most 1 block per tick.");
 
-        if (Modules.get().get(InstantRebreak.class).isActive())
-            warning("It's recommended to disable the Instant Rebreak module and instead use the 'instantly-rebreak-echests' setting to avoid errors.");
-        if (Modules.get().get(Speed.class).isActive() && dir.diagonal)
-            warning("It's recommended to disable the Speed module to avoid misalignment on diagonals.");
-        if (!Modules.get().get(Velocity.class).isActive())
-            warning("It's recommended to enable the Velocity module to avoid misalignment (entity pushing, liquid movement).");
-        if (!warned && Modules.get().get(NoGhostBlocks.class).isActive()) {
-            info("The No Ghost Blocks module is useful to prevent desyncs on laggy servers. However, it will also slow Highway Builder down, and comes with the risks of incorrect statistics and packet kicks.");
-            warned = true;
-        }
+        if (Modules.get().get(InstantRebreak.class).isActive()) warning("It's recommended to disable the Instant Rebreak module and instead use the 'instantly-rebreak-echests' setting to avoid errors.");
     }
 
     @Override
@@ -520,8 +506,8 @@ public class HighwayBuilder extends Module {
         if (!Utils.canUpdate()) return;
 
         mc.player.input = prevInput;
-        mc.player.setYRot(dir.yaw);
-        mc.options.keyUse.setDown(false);
+        mc.player.setYaw(dir.yaw);
+        mc.options.useKey.setPressed(false);
 
         if (displayInfo) {
             info("Distance: (highlight)%.0f", PlayerUtils.distanceTo(start));
@@ -558,7 +544,8 @@ public class HighwayBuilder extends Module {
             if (inventory && Utils.canUpdate()) {
                 updateVariables();
                 suspended = false;
-            } else return;
+            }
+            else return;
         }
 
         if (width.get() < 3 && dir.diagonal) {
@@ -578,8 +565,7 @@ public class HighwayBuilder extends Module {
 
         count = 0;
 
-        if (mc.player.getY() < start.y - 0.5)
-            setState(State.ReLevel); // don't let the current state keep ticking, switch to re-levelling straight away
+        if (mc.player.getY() < start.y - 0.5) setState(State.ReLevel); // don't let the current state keep ticking, switch to re-levelling straight away
         tickDoubleMine();
         state.tick(this);
 
@@ -589,11 +575,11 @@ public class HighwayBuilder extends Module {
 
     @EventHandler
     private void onPacket(PacketEvent.Receive event) {
-        if (event.packet instanceof ClientboundContainerSetContentPacket p) {
-            if (p.containerId() == 0 && suspended)
+        if (event.packet instanceof InventoryS2CPacket p) {
+            if (p.syncId() == 0 && suspended)
                 inventory = true;
             else
-                this.containerId = p.containerId();
+                this.syncId = p.syncId();
         }
     }
 
@@ -607,8 +593,8 @@ public class HighwayBuilder extends Module {
     private void onRender2d(Render2DEvent event) {
         if (suspended || !renderMine.get()) return;
 
-        if (normalMining != null) normalMining.renderLetter(event.graphics);
-        if (packetMining != null) packetMining.renderLetter(event.graphics);
+        if (normalMining != null) normalMining.renderLetter();
+        if (packetMining != null) packetMining.renderLetter();
     }
 
     @EventHandler
@@ -617,14 +603,10 @@ public class HighwayBuilder extends Module {
 
         if (renderMine.get()) {
             render(event, blockPosProvider.getFront(), mBlockPos -> canMine(mBlockPos, true), true);
-            if (floor.get() == Floor.Replace)
-                render(event, blockPosProvider.getFloor(), mBlockPos -> canMine(mBlockPos, false), true);
-            if (railings.get())
-                render(event, blockPosProvider.getRailings(0), mBlockPos -> canMine(mBlockPos, false), true);
-            if (mineAboveRailings.get())
-                render(event, blockPosProvider.getRailings(1), mBlockPos -> canMine(mBlockPos, true), true);
-            if (state == State.MineEChestBlockade)
-                render(event, blockPosProvider.getBlockade(true, blockadeType.get()), mBlockPos -> canMine(mBlockPos, true), true);
+            if (floor.get() == Floor.Replace) render(event, blockPosProvider.getFloor(), mBlockPos -> canMine(mBlockPos, false), true);
+            if (railings.get()) render(event, blockPosProvider.getRailings(0), mBlockPos -> canMine(mBlockPos, false), true);
+            if (mineAboveRailings.get()) render(event, blockPosProvider.getRailings(1), mBlockPos -> canMine(mBlockPos, true), true);
+            if (state == State.MineEChestBlockade) render(event, blockPosProvider.getBlockade(true, blockadeType.get()), mBlockPos -> canMine(mBlockPos, true), true);
         }
 
         if (renderPlace.get()) {
@@ -650,8 +632,7 @@ public class HighwayBuilder extends Module {
             }
 
             render(event, blockPosProvider.getFloor(), mBlockPos -> canPlace(mBlockPos, false), false);
-            if (state == State.PlaceEChestBlockade)
-                render(event, blockPosProvider.getBlockade(false, blockadeType.get()), mBlockPos -> canPlace(mBlockPos, false), false);
+            if (state == State.PlaceEChestBlockade) render(event, blockPosProvider.getBlockade(false, blockadeType.get()), mBlockPos -> canPlace(mBlockPos, false), false);
         }
     }
 
@@ -667,7 +648,7 @@ public class HighwayBuilder extends Module {
                 int excludeDir = 0;
 
                 for (Direction side : Direction.values()) {
-                    posRender3.set(posRender2).add(side.getStepX(), side.getStepY(), side.getStepZ());
+                    posRender3.set(posRender2).add(side.getOffsetX(), side.getOffsetY(), side.getOffsetZ());
 
                     it.save();
                     for (MBlockPos p : it) {
@@ -685,7 +666,7 @@ public class HighwayBuilder extends Module {
         prevInput = mc.player.input;
         mc.player.input = input = new CustomPlayerInput();
 
-        placeTimer = breakTimer = count = containerId = 0;
+        placeTimer = breakTimer = count = syncId = 0;
         ignoreCrystals.clear();
 
         normalMining = null;
@@ -726,22 +707,21 @@ public class HighwayBuilder extends Module {
     }
 
     private boolean canPlace(MBlockPos pos, boolean liquids) {
-        if (pos.getBlockPos().distToCenterSqr(mc.player.getEyePosition()) > placeRange.get() * placeRange.get())
-            return false;
+        if (pos.getBlockPos().getSquaredDistance(mc.player.getEyePos()) > placeRange.get() * placeRange.get()) return false;
         return liquids ? !pos.getState().getFluidState().isEmpty() : BlockUtils.canPlace(pos.getBlockPos());
     }
 
     private void disconnect(String message, Object... args) {
-        MutableComponent text = Component.literal(String.format("%s[%s%s%s] %s", ChatFormatting.GRAY, ChatFormatting.BLUE, title, ChatFormatting.GRAY, ChatFormatting.RED) + String.format(message, args)).append("\n");
+        MutableText text = Text.literal(String.format("%s[%s%s%s] %s", Formatting.GRAY, Formatting.BLUE, title, Formatting.GRAY, Formatting.RED) + String.format(message, args)).append("\n");
         text.append(getStatsText());
 
-        mc.getConnection().getConnection().disconnect(text);
+        mc.getNetworkHandler().getConnection().disconnect(text);
     }
 
-    public MutableComponent getStatsText() {
-        MutableComponent text = Component.literal(String.format("%sDistance: %s%.0f\n", ChatFormatting.GRAY, ChatFormatting.WHITE, mc.player == null ? 0.0f : PlayerUtils.distanceTo(start)));
-        text.append(String.format("%sBlocks broken: %s%d\n", ChatFormatting.GRAY, ChatFormatting.WHITE, blocksBroken));
-        text.append(String.format("%sBlocks placed: %s%d", ChatFormatting.GRAY, ChatFormatting.WHITE, blocksPlaced));
+    public MutableText getStatsText() {
+        MutableText text = Text.literal(String.format("%sDistance: %s%.0f\n", Formatting.GRAY, Formatting.WHITE, mc.player == null ? 0.0f : PlayerUtils.distanceTo(start)));
+        text.append(String.format("%sBlocks broken: %s%d\n", Formatting.GRAY, Formatting.WHITE, blocksBroken));
+        text.append(String.format("%sBlocks placed: %s%d", Formatting.GRAY, Formatting.WHITE, blocksPlaced));
 
         return text;
     }
@@ -750,26 +730,29 @@ public class HighwayBuilder extends Module {
         // could add clientside block breaking to speed the system up, but it would probably make it too vulnerable to desyncs
         if (normalMining != null) {
             if (normalMining.shouldRemove()) {
-                mc.getConnection().send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, normalMining.blockPos, normalMining.direction));
+                mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, normalMining.blockPos, normalMining.direction));
                 normalMining = null;
                 DoubleMineBlock.rateLimited = true;
-            } else if (mc.level.getBlockState(normalMining.blockPos).getBlock() != normalMining.block) {
+            }
+            else if (mc.world.getBlockState(normalMining.blockPos).getBlock() != normalMining.block) {
                 normalMining = null;
                 blocksBroken++;
                 count++;
                 DoubleMineBlock.rateLimited = false;
-            } else if (normalMining.isReady()) {
+            }
+            else if (normalMining.isReady()) {
                 normalMining.stopDestroying();
             }
 
-            SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
+            mc.player.swingHand(Hand.MAIN_HAND);
         }
 
         if (packetMining != null) {
             if (packetMining.shouldRemove()) {
                 // should we add rate limiting for packet mined blocks? More testing required to see if appropriate
                 packetMining = null;
-            } else if (mc.level.getBlockState(packetMining.blockPos).getBlock() != packetMining.block) {
+            }
+            else if (mc.world.getBlockState(packetMining.blockPos).getBlock() != packetMining.block) {
                 packetMining = null;
                 blocksBroken++;
                 count++;
@@ -781,7 +764,7 @@ public class HighwayBuilder extends Module {
         Center {
             @Override
             protected void start(HighwayBuilder b) {
-                if (b.mc.player.position().closerThan(Vec3.atBottomCenterOf(b.mc.player.blockPosition()), 0.1)) {
+                if (b.mc.player.getEntityPos().isInRange(Vec3d.ofBottomCenter(b.mc.player.getBlockPos()), 0.1)) {
                     stop(b);
                 }
             }
@@ -797,16 +780,17 @@ public class HighwayBuilder extends Module {
 
                 if (isX && isZ) {
                     stop(b);
-                } else {
-                    b.mc.player.setYRot(0);
+                }
+                else {
+                    b.mc.player.setYaw(0);
 
                     if (!isZ) {
                         b.input.forward(z < 0);
                         b.input.backward(z > 0);
 
                         if (b.mc.player.getZ() < 0) {
-                            boolean forward = b.input.keyPresses.forward();
-                            b.input.forward(b.input.keyPresses.backward());
+                            boolean forward = b.input.playerInput.forward();
+                            b.input.forward(b.input.playerInput.backward());
                             b.input.backward(forward);
                         }
                     }
@@ -816,8 +800,8 @@ public class HighwayBuilder extends Module {
                         b.input.left(x < 0);
 
                         if (b.mc.player.getX() < 0) {
-                            boolean right = b.input.keyPresses.right();
-                            b.input.right(b.input.keyPresses.left());
+                            boolean right = b.input.playerInput.right();
+                            b.input.right(b.input.playerInput.left());
                             b.input.left(right);
                         }
                     }
@@ -828,8 +812,8 @@ public class HighwayBuilder extends Module {
 
             private void stop(HighwayBuilder b) {
                 b.input.stop();
-                b.mc.player.setDeltaMovement(0, 0, 0);
-                b.mc.player.setPos((int) b.mc.player.getX() + (b.mc.player.getX() < 0 ? -0.5 : 0.5), b.mc.player.getY(), (int) b.mc.player.getZ() + (b.mc.player.getZ() < 0 ? -0.5 : 0.5));
+                b.mc.player.setVelocity(0, 0, 0);
+                b.mc.player.setPosition((int) b.mc.player.getX() + (b.mc.player.getX() < 0 ? -0.5 : 0.5), b.mc.player.getY(), (int) b.mc.player.getZ() + (b.mc.player.getZ() < 0 ? -0.5 : 0.5));
                 b.setState(b.lastState);
             }
         },
@@ -839,7 +823,7 @@ public class HighwayBuilder extends Module {
             protected void start(HighwayBuilder b) {
                 checkTasks(b);
 
-                if (b.state == Forward) b.mc.player.setYRot(b.dir.yaw);
+                if (b.state == Forward) b.mc.player.setYaw(b.dir.yaw);
             }
 
             @Override
@@ -850,22 +834,17 @@ public class HighwayBuilder extends Module {
             }
 
             private void checkTasks(HighwayBuilder b) {
-                if (b.destroyCrystalTraps.get() && isCrystalTrap(b))
-                    b.setState(DefuseCrystalTraps); // Destroy crystal traps
-                else if (needsToPlace(b, b.blockPosProvider.getLiquids(), true))
-                    b.setState(FillLiquids); // Fill Liquids
+                if (b.destroyCrystalTraps.get() && isCrystalTrap(b)) b.setState(DefuseCrystalTraps); // Destroy crystal traps
+                else if (needsToPlace(b, b.blockPosProvider.getLiquids(), true)) b.setState(FillLiquids); // Fill Liquids
                 else if (needsToMine(b, b.blockPosProvider.getFront(), true)) b.setState(MineFront); // Mine Front
-                else if (b.floor.get() == Floor.Replace && needsToMine(b, b.blockPosProvider.getFloor(), false))
-                    b.setState(MineFloor); // Mine Floor
-                else if (b.railings.get() && needsToMine(b, b.blockPosProvider.getRailings(0), false))
-                    b.setState(MineRailings); // Mine Railings
-                else if (b.mineAboveRailings.get() && needsToMine(b, b.blockPosProvider.getRailings(1), true))
-                    b.setState(MineAboveRailings); // Mine above railings
+                else if (b.floor.get() == Floor.Replace && needsToMine(b, b.blockPosProvider.getFloor(), false)) b.setState(MineFloor); // Mine Floor
+                else if (b.railings.get() && needsToMine(b, b.blockPosProvider.getRailings(0), false)) b.setState(MineRailings); // Mine Railings
+                else if (b.mineAboveRailings.get() && needsToMine(b, b.blockPosProvider.getRailings(1), true)) b.setState(MineAboveRailings); // Mine above railings
                 else if (b.railings.get() && needsToPlace(b, b.blockPosProvider.getRailings(0), false)) {
-                    if (b.cornerBlock.get() && needsToPlace(b, b.blockPosProvider.getRailings(-1), false))
-                        b.setState(PlaceCornerBlock); // Place corner support block
+                    if (b.cornerBlock.get() && needsToPlace(b, b.blockPosProvider.getRailings(-1), false)) b.setState(PlaceCornerBlock); // Place corner support block
                     else b.setState(PlaceRailings); // Place Railings
-                } else if (needsToPlace(b, b.blockPosProvider.getFloor(), false)) b.setState(PlaceFloor); // Place Floor
+                }
+                else if (needsToPlace(b, b.blockPosProvider.getFloor(), false)) b.setState(PlaceFloor); // Place Floor
             }
 
             private boolean needsToMine(HighwayBuilder b, MBPIterator it, boolean mineBlocksToPlace) {
@@ -885,18 +864,18 @@ public class HighwayBuilder extends Module {
             }
 
             private boolean isCrystalTrap(HighwayBuilder b) {
-                for (Entity entity : b.mc.level.entitiesForRendering()) {
-                    if (!(entity instanceof EndCrystal endCrystal)) continue;
+                for (Entity entity : b.mc.world.getEntities()) {
+                    if (!(entity instanceof EndCrystalEntity endCrystal)) continue;
                     if (PlayerUtils.isWithin(endCrystal, 12) || !PlayerUtils.isWithin(endCrystal, 24)) continue;
                     if (b.ignoreCrystals.contains(endCrystal)) continue;
 
-                    Vec3 vec1 = new Vec3(0, 0, 0);
-                    Vec3 vec2 = new Vec3(0, 0, 0);
+                    Vec3d vec1 = new Vec3d(0, 0, 0);
+                    Vec3d vec2 = new Vec3d(0, 0, 0);
 
                     // todo add a better raytrace check
-                    ((IVec3) vec1).meteor$set(b.mc.player.getX(), b.mc.player.getY() + b.mc.player.getEyeHeight(), b.mc.player.getZ());
-                    ((IVec3) vec2).meteor$set(entity.getX(), entity.getY() + 0.5, entity.getZ());
-                    return b.mc.level.clip(new ClipContext(vec1, vec2, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, b.mc.player)).getType() == HitResult.Type.MISS;
+                    ((IVec3d) vec1).meteor$set(b.mc.player.getX(), b.mc.player.getY() + b.mc.player.getStandingEyeHeight(), b.mc.player.getZ());
+                    ((IVec3d) vec2).meteor$set(entity.getX(), entity.getY() + 0.5, entity.getZ());
+                    return b.mc.world.raycast(new RaycastContext(vec1, vec2, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, b.mc.player)).getType() == HitResult.Type.MISS;
                 }
 
                 return false;
@@ -904,27 +883,27 @@ public class HighwayBuilder extends Module {
         },
 
         ReLevel {
-            private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            private final BlockPos.Mutable pos = new BlockPos.Mutable();
             private BlockPos startPos;
             private int timer = 30;
 
             @Override
             protected void start(HighwayBuilder b) {
-                startPos = BlockPos.containing(b.start);
+                startPos = BlockPos.ofFloored(b.start);
             }
 
             @Override
             protected void tick(HighwayBuilder b) {
-                Vec3 vec = b.mc.player.position().add(b.mc.player.getDeltaMovement()).add(0, -0.75, 0);
+                Vec3d vec = b.mc.player.getEntityPos().add(b.mc.player.getVelocity()).add(0, -0.75, 0);
                 pos.set(b.mc.player.getBlockX(), vec.y, b.mc.player.getBlockZ());
 
-                if (pos.getY() >= b.mc.player.blockPosition().getY()) {
-                    pos.setY(b.mc.player.blockPosition().getY() - 1);
+                if (pos.getY() >= b.mc.player.getBlockPos().getY()) {
+                    pos.setY(b.mc.player.getBlockPos().getY() - 1);
                 }
 
                 if (pos.getY() >= startPos.getY()) pos.setY(startPos.getY() - 1);
 
-                if (b.mc.player.getY() > b.start.y - 0.5 && !b.mc.level.getBlockState(pos).canBeReplaced()) {
+                if (b.mc.player.getY() > b.start.y - 0.5 && !b.mc.world.getBlockState(pos).isReplaceable()) {
                     b.input.jump(false);
 
                     if (timer > 0) timer--;
@@ -942,7 +921,7 @@ public class HighwayBuilder extends Module {
                 b.input.jump(true);
 
                 int slot = -1;
-                if (pos.getY() == startPos.below().getY()) {
+                if (pos.getY() == startPos.down().getY()) {
                     // we would prefer the block flush with the highway to be an appropriate placement block, not trash
                     slot = findAndMoveToHotbar(b, itemStack -> itemStack.getItem() instanceof BlockItem blockItem && b.blocksToPlace.get().contains(blockItem.getBlock()));
                 }
@@ -952,9 +931,8 @@ public class HighwayBuilder extends Module {
                     if (slot == -1) return;
                 }
 
-                if (BlockUtils.place(pos.immutable(), InteractionHand.MAIN_HAND, slot, b.rotation.get().place, 100, true, true, false)) {
-                    if (b.renderPlace.get())
-                        RenderUtils.renderTickingBlock(pos.immutable(), b.renderPlaceSideColor.get(), b.renderPlaceLineColor.get(), b.renderPlaceShape.get(), 0, 5, true, false);
+                if (BlockUtils.place(pos.toImmutable(), Hand.MAIN_HAND, slot, b.rotation.get().place, 100, true, true, false)) {
+                    if (b.renderPlace.get()) RenderUtils.renderTickingBlock(pos.toImmutable(), b.renderPlaceSideColor.get(), b.renderPlaceLineColor.get(), b.renderPlaceShape.get(), 0, 5, true, false);
                     b.placeTimer = b.placeDelay.get();
                 }
             }
@@ -978,9 +956,8 @@ public class HighwayBuilder extends Module {
                     if (Utils.isShulker(bi)) return false;
                     Block block = bi.getBlock();
 
-                    if (!Block.isShapeFullBlock(block.defaultBlockState().getCollisionShape(b.mc.level, pos)))
-                        return false;
-                    return !(block instanceof FallingBlock) || !FallingBlock.isFree(b.mc.level.getBlockState(pos));
+                    if (!Block.isShapeFullCube(block.getDefaultState().getCollisionShape(b.mc.world, pos))) return false;
+                    return !(block instanceof FallingBlock) || !FallingBlock.canFallThrough(b.mc.world.getBlockState(pos));
                 });
             }
         },
@@ -1099,7 +1076,7 @@ public class HighwayBuilder extends Module {
 
         ThrowOutTrash {
             private int skipSlot;
-            private boolean timerEnabled,firstTick,threwItems;
+            private boolean timerEnabled, firstTick, threwItems;
             private int timer;
             private static final ItemStack[] ITEMS = new ItemStack[27];
 
@@ -1107,8 +1084,8 @@ public class HighwayBuilder extends Module {
             protected void start(HighwayBuilder b) {
                 int biggestCount = 0;
 
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                    ItemStack itemStack = b.mc.player.getInventory().getItem(i);
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                    ItemStack itemStack = b.mc.player.getInventory().getStack(i);
 
                     if (itemStack.getItem() instanceof BlockItem && b.trashItems.get().contains(itemStack.getItem()) && itemStack.getCount() > biggestCount) {
                         biggestCount = itemStack.getCount();
@@ -1133,23 +1110,23 @@ public class HighwayBuilder extends Module {
                     return;
                 }
 
-                b.mc.player.setYRot(b.dir.opposite().yaw);
-                b.mc.player.setXRot(-25);
+                b.mc.player.setYaw(b.dir.opposite().yaw);
+                b.mc.player.setPitch(-25);
 
                 if (firstTick) {
                     firstTick = false;
                     return;
                 }
 
-                if (!b.mc.player.containerMenu.getCarried().isEmpty()) {
+                if (!b.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
                     InvUtils.dropHand();
                     return;
                 }
 
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
                     if (i == skipSlot) continue;
 
-                    ItemStack itemStack = b.mc.player.getInventory().getItem(i);
+                    ItemStack itemStack = b.mc.player.getInventory().getStack(i);
 
                     if (b.trashItems.get().contains(itemStack.getItem())) {
                         InvUtils.drop().slot(i);
@@ -1165,11 +1142,11 @@ public class HighwayBuilder extends Module {
                                 eject = false;
                                 break;
                             }
-                            if (stack.is(ItemTags.PICKAXES)) {
+                            if (stack.isIn(ItemTags.PICKAXES)) {
                                 eject = false;
                                 break;
                             }
-                            if (Utils.isFood(stack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem())) {
+                            if (stack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem())) {
                                 eject = false;
                                 break;
                             }
@@ -1208,26 +1185,28 @@ public class HighwayBuilder extends Module {
         MineEnderChests {
             private static final MBlockPos pos = new MBlockPos();
             private int minimumObsidian;
-            private boolean first,primed;
+            private boolean first, primed;
             private boolean stopTimerEnabled;
-            private int stopTimer,moveTimer,rebreakTimer,timeout;
+            private int stopTimer, moveTimer, rebreakTimer, timeout;
 
             @Override
             protected void start(HighwayBuilder b) {
                 if (b.lastState != Center && b.lastState != ThrowOutTrash && b.lastState != PlaceEChestBlockade) {
                     b.setState(Center);
                     return;
-                } else if (b.lastState == Center) {
+                }
+                else if (b.lastState == Center) {
                     b.setState(ThrowOutTrash);
                     return;
-                } else if (b.lastState == ThrowOutTrash) {
+                }
+                else if (b.lastState == ThrowOutTrash) {
                     b.setState(PlaceEChestBlockade);
                     return;
                 }
 
                 int emptySlots = 0;
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                    if (b.mc.player.getInventory().getItem(i).isEmpty()) emptySlots++;
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                    if (b.mc.player.getInventory().getStack(i).isEmpty()) emptySlots++;
                 }
 
                 if (emptySlots == 0) {
@@ -1258,7 +1237,7 @@ public class HighwayBuilder extends Module {
 
                 // Move
                 if (moveTimer > 0) {
-                    b.mc.player.setYRot(dir.yaw);
+                    b.mc.player.setYaw(dir.yaw);
                     b.input.forward(moveTimer > 2);
 
                     moveTimer--;
@@ -1268,14 +1247,14 @@ public class HighwayBuilder extends Module {
                 // Check for obsidian count
                 int obsidianCount = 0;
 
-                for (Entity entity : b.mc.level.getEntities(b.mc.player, new AABB(pos.x, pos.y, pos.z, pos.x + 1, pos.y + 2, pos.z + 1))) {
-                    if (entity instanceof ItemEntity itemEntity && itemEntity.getItem().getItem() == Items.OBSIDIAN) {
-                        obsidianCount += itemEntity.getItem().getCount();
+                for (Entity entity : b.mc.world.getOtherEntities(b.mc.player, new Box(pos.x, pos.y, pos.z, pos.x + 1, pos.y + 2, pos.z + 1))) {
+                    if (entity instanceof ItemEntity itemEntity && itemEntity.getStack().getItem() == Items.OBSIDIAN) {
+                        obsidianCount += itemEntity.getStack().getCount();
                     }
                 }
 
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                    ItemStack itemStack = b.mc.player.getInventory().getItem(i);
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                    ItemStack itemStack = b.mc.player.getInventory().getStack(i);
                     if (itemStack.getItem() == Items.OBSIDIAN) obsidianCount += itemStack.getCount();
                 }
 
@@ -1288,22 +1267,21 @@ public class HighwayBuilder extends Module {
                 BlockPos bp = pos.getBlockPos();
 
                 // Check block state
-                BlockState blockState = b.mc.level.getBlockState(bp);
+                BlockState blockState = b.mc.world.getBlockState(bp);
 
                 if (blockState.getBlock() == Blocks.ENDER_CHEST) {
-                    if (b.mc.gui.screen() instanceof ContainerScreen screen) {
+                    if (b.mc.currentScreen instanceof GenericContainerScreen screen) {
                         // wait for the screen to be properly loaded
-                        if (screen.getMenu().containerId != b.containerId) return;
+                        if (screen.getScreenHandler().syncId != b.syncId) return;
 
-                        b.mc.gui.screen().onClose();
+                        b.mc.currentScreen.close();
                     }
 
                     // if we don't know what's in your echest, open it quickly while we have one available to check
                     if (!EChestMemory.isKnown()) {
-                        BlockHitResult bhr = new BlockHitResult(Vec3.atCenterOf(bp), Direction.UP, bp, false);
-
-                        if (b.rotation.get().place) Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.interact(bhr, InteractionHand.MAIN_HAND, true));
-                        else BlockUtils.interact(bhr, InteractionHand.MAIN_HAND, true);
+                        if (b.rotation.get().place) Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () ->
+                            b.mc.interactionManager.interactBlock(b.mc.player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(bp), Direction.UP, bp, false)));
+                        else b.mc.interactionManager.interactBlock(b.mc.player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(bp), Direction.UP, bp, false));
 
                         return;
                     }
@@ -1340,28 +1318,30 @@ public class HighwayBuilder extends Module {
 
                         if (b.rotation.get().mine) {
                             Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () ->
-                                b.mc.gameMode.startPrediction(b.mc.level, sequence ->
-                                    new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, bp, BlockUtils.getDirection(bp), sequence)
+                                b.mc.interactionManager.sendSequencedPacket(b.mc.world, (sequence) ->
+                                    new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, bp, BlockUtils.getDirection(bp), sequence)
                                 )
                             );
-                        } else b.mc.gameMode.startPrediction(b.mc.level, sequence ->
-                            new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, bp, BlockUtils.getDirection(bp), sequence)
+                        }
+                        else b.mc.interactionManager.sendSequencedPacket(b.mc.world, (sequence) ->
+                            new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, bp, BlockUtils.getDirection(bp), sequence)
                         );
-                    } else {
-                        if (b.rotation.get().mine)
-                            Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.breakBlock(bp, true));
+                    }
+                    else {
+                        if (b.rotation.get().mine) Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.breakBlock(bp, true));
                         else BlockUtils.breakBlock(bp, true);
                     }
-                } else {
+                }
+                else {
                     // Place ender chest
                     int slot = findAndMoveToHotbar(b, itemStack -> itemStack.getItem() == Items.ENDER_CHEST);
-                    if (slot == -1 || countItem(stack -> stack.getItem().equals(Items.ENDER_CHEST)) <= b.saveEchests.get()) {
+                    if (slot == -1 || countItem(b, stack -> stack.getItem().equals(Items.ENDER_CHEST)) <= b.saveEchests.get()) {
                         stopTimerEnabled = true;
                         stopTimer = 12;
                         return;
                     }
 
-                    if (countItem(stack -> stack.is(ItemTags.PICKAXES)) <= b.savePickaxes.get()) {
+                    if (countItem(b, stack -> stack.isIn(ItemTags.PICKAXES)) <= b.savePickaxes.get()) {
                         if (b.searchEnderChest.get() || b.searchShulkers.get()) {
                             b.restockTask.setPickaxes();
                         }
@@ -1369,7 +1349,7 @@ public class HighwayBuilder extends Module {
 
                     if (!first) primed = true;
 
-                    BlockUtils.place(bp, InteractionHand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, false);
+                    BlockUtils.place(bp, Hand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, false);
                     timeout = 0;
                 }
             }
@@ -1379,8 +1359,8 @@ public class HighwayBuilder extends Module {
         Restock {
             private static final MBlockPos pos = new MBlockPos();
             private static final ItemStack[] ITEMS = new ItemStack[27];
-            private int minimumSlots,stopTimer,delayTimer;
-            private boolean breakContainer,indicateStopping;
+            private int minimumSlots, stopTimer, delayTimer;
+            private boolean breakContainer, indicateStopping;
             private Predicate<ItemStack> shulkerPredicate;
 
             // if this is ever not -1 when we expect it to be, things break a lot
@@ -1401,7 +1381,8 @@ public class HighwayBuilder extends Module {
                 if (b.lastState != Center && b.lastState != ThrowOutTrash && b.lastState != PlaceShulkerBlockade && b.lastState != this) {
                     b.setState(Center);
                     return;
-                } else if (b.lastState == Center) {
+                }
+                else if (b.lastState == Center) {
                     b.setState(ThrowOutTrash);
                     return;
                 }
@@ -1416,7 +1397,7 @@ public class HighwayBuilder extends Module {
                 }
 
                 // next search your ender chest for raw items and shulkers containing items
-                if (slot == -1 && b.searchEnderChest.get() && countItem(stack -> stack.getItem().equals(Items.ENDER_CHEST)) > 0) {
+                if (slot == -1 && b.searchEnderChest.get() && countItem(b, stack -> stack.getItem().equals(Items.ENDER_CHEST)) > 0) {
                     // todo handle pulling ecs from shulker boxes so we can search through them
 
                     boolean stop = EChestMemory.isKnown();
@@ -1428,11 +1409,11 @@ public class HighwayBuilder extends Module {
                                     break;
                                 }
                             }
-                            if (b.restockTask.pickaxes && stack.is(ItemTags.PICKAXES)) {
+                            if (b.restockTask.pickaxes && stack.isIn(ItemTags.PICKAXES)) {
                                 stop = false;
                                 break;
                             }
-                            if (b.restockTask.food && Utils.isFood(stack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem())) {
+                            if (b.restockTask.food && stack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem())) {
                                 stop = false;
                                 break;
                             }
@@ -1450,9 +1431,9 @@ public class HighwayBuilder extends Module {
                 // by this point we have searched shulkers and your ender chest, and no more items could be found to pull from
                 if (slot == -1) {
                     boolean restockOccurred = (
-                        (b.restockTask.materials && (hasItem(stack -> stack.getItem() instanceof BlockItem bi && b.blocksToPlace.get().contains(bi.getBlock())) || b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(itemStack -> itemStack.getItem() == Items.ENDER_CHEST) > b.saveEchests.get())) ||
-                            (b.restockTask.pickaxes && countItem(itemStack -> itemStack.is(ItemTags.PICKAXES)) > b.savePickaxes.get()) ||
-                            (b.restockTask.food && hasItem(itemStack -> Utils.isFood(itemStack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem())))
+                        (b.restockTask.materials && (hasItem(b, stack -> stack.getItem() instanceof BlockItem bi && b.blocksToPlace.get().contains(bi.getBlock())) || b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(b, itemStack -> itemStack.getItem() == Items.ENDER_CHEST) > b.saveEchests.get())) ||
+                        (b.restockTask.pickaxes && countItem(b, itemStack -> itemStack.isIn(ItemTags.PICKAXES)) > b.savePickaxes.get()) ||
+                        (b.restockTask.food && hasItem(b, itemStack -> itemStack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem())))
                     );
 
                     if (restockOccurred) {
@@ -1463,8 +1444,8 @@ public class HighwayBuilder extends Module {
                 }
 
                 int restockSlots = -b.minEmpty.get();
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                    if (b.mc.player.getInventory().getItem(i).isEmpty()) restockSlots++;
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                    if (b.mc.player.getInventory().getStack(i).isEmpty()) restockSlots++;
                 }
 
                 if (restockSlots <= 0) {
@@ -1482,7 +1463,7 @@ public class HighwayBuilder extends Module {
                 // task to restock pickaxes. However, there will be an echest placed down in the same position specified
                 // above, and if you have the search echest setting enabled it will assume it needs to pull items from
                 // your echest, even if you have a shulker full of pickaxes in your inventory.
-                breakContainer = b.mc.level.getBlockState(pos.getBlockPos()).getBlock() == Blocks.ENDER_CHEST;
+                breakContainer = b.mc.world.getBlockState(pos.getBlockPos()).getBlock() == Blocks.ENDER_CHEST;
 
                 indicateStopping = false;
                 delayTimer = b.inventoryDelay.get();
@@ -1499,7 +1480,7 @@ public class HighwayBuilder extends Module {
                 if (indicateStopping && !breakContainer) {
                     if (stopTimer > 0) stopTimer--;
                     else {
-                        if (b.lastState == PlaceShulkerBlockade) {// && !(b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(stack -> stack.getItem() == Items.ENDER_CHEST) > b.saveEchests.get() && !hasItem(stack -> stack.getItem() == Items.OBSIDIAN))) {
+                        if (b.lastState == PlaceShulkerBlockade) {// && !(b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(b, stack -> stack.getItem() == Items.ENDER_CHEST) > b.saveEchests.get() && !hasItem(b, stack -> stack.getItem() == Items.OBSIDIAN))) {
                             b.setState(MineShulkerBlockade);
                         } else {
                             b.setState(ThrowOutTrash, Forward);
@@ -1524,13 +1505,10 @@ public class HighwayBuilder extends Module {
                 int slotsPulled = 0;
                 if (b.restockTask.materials) {
                     slotsPulled += countSlots(b, itemStack -> itemStack.getItem() instanceof BlockItem bi && b.blocksToPlace.get().contains(bi.getBlock()));
-                    if (b.blocksToPlace.get().contains(Blocks.OBSIDIAN))
-                        slotsPulled += ((countItem(itemStack -> itemStack.getItem() == Items.ENDER_CHEST) - b.saveEchests.get()) * 8) / 64;
+                    if (b.blocksToPlace.get().contains(Blocks.OBSIDIAN)) slotsPulled += ((countItem(b, itemStack -> itemStack.getItem() == Items.ENDER_CHEST) - b.saveEchests.get()) * 8) / 64;
                 }
-                if (b.restockTask.pickaxes)
-                    slotsPulled += countSlots(b, itemStack -> itemStack.is(ItemTags.PICKAXES)) - b.savePickaxes.get();
-                if (b.restockTask.food)
-                    slotsPulled += countSlots(b, itemStack -> Utils.isFood(itemStack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem()));
+                if (b.restockTask.pickaxes) slotsPulled += countSlots(b, itemStack -> itemStack.isIn(ItemTags.PICKAXES)) - b.savePickaxes.get();
+                if (b.restockTask.food) slotsPulled += countSlots(b, itemStack -> itemStack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem()));
 
 
                 // whether we have pulled the minimum amount of items we want
@@ -1538,22 +1516,22 @@ public class HighwayBuilder extends Module {
                     indicateStopping = true;
                     breakContainer = true;
                     stopTimer = 12;
-                    if (b.mc.gui.screen() != null) b.mc.gui.screen().onClose();
+                    if (b.mc.currentScreen != null) b.mc.currentScreen.close();
                     return;
                 }
 
                 // Check block state
                 BlockPos blockPos = pos.getBlockPos();
-                BlockState blockState = b.mc.level.getBlockState(blockPos);
+                BlockState blockState = b.mc.world.getBlockState(blockPos);
 
                 switch (blockState.getBlock()) {
                     // if we have placed a shulker box there should be items inside we want
-                    case ShulkerBoxBlock _ -> {
-                        if (b.mc.gui.screen() instanceof ShulkerBoxScreen screen) {
+                    case ShulkerBoxBlock ignored -> {
+                        if (b.mc.currentScreen instanceof ShulkerBoxScreen screen) {
                             // wait for the screen to be properly loaded
-                            if (screen.getMenu().containerId != b.containerId) return;
+                            if (screen.getScreenHandler().syncId != b.syncId) return;
 
-                            Container inv = ((ShulkerBoxMenuAccessor) screen.getMenu()).meteor$getContainer();
+                            Inventory inv = ((ShulkerBoxScreenHandlerAccessor) screen.getScreenHandler()).meteor$getInventory();
 
                             if (restockItems(b, inv)) {
                                 delayTimer = b.inventoryDelay.get();
@@ -1562,21 +1540,22 @@ public class HighwayBuilder extends Module {
 
                             // we have taken everything we can from the shulker box, and since slotsPulled >= minimumSlots is false, we should keep going
                             // close the screen, break the shulker box, look for more containers to loot from
-                            b.mc.gui.screen().onClose();
+                            b.mc.currentScreen.close();
                             breakContainer = true;
-                        } else {
+                        }
+                        else {
                             if (!b.searchShulkers.get()) breakContainer = true;
                             handleContainerBlock(b, blockPos);
                         }
                     }
 
                     // we are either pulling items themselves, or shulkers containing items from your ec
-                    case EnderChestBlock _ -> {
-                        if (b.mc.gui.screen() instanceof ContainerScreen screen) {
+                    case EnderChestBlock ignored -> {
+                        if (b.mc.currentScreen instanceof GenericContainerScreen screen) {
                             // wait for the screen to be properly loaded
-                            if (screen.getMenu().containerId != b.containerId) return;
+                            if (screen.getScreenHandler().syncId != b.syncId) return;
 
-                            Container inv = screen.getMenu().getContainer();
+                            Inventory inv = screen.getScreenHandler().getInventory();
 
                             if (restockItems(b, inv)) {
                                 delayTimer = b.inventoryDelay.get();
@@ -1588,8 +1567,8 @@ public class HighwayBuilder extends Module {
                                 int moveTo = InvUtils.findEmpty().slot();
 
                                 if (moveTo != -1) {
-                                    for (int i = 0; i < inv.getContainerSize(); i++) {
-                                        if (shulkerPredicate.test(inv.getItem(i))) {
+                                    for (int i = 0; i < inv.size(); i++) {
+                                        if (shulkerPredicate.test(inv.getStack(i))) {
                                             InvUtils.move().fromId(i).to(moveTo);
                                             delayTimer = b.inventoryDelay.get();
                                             break;
@@ -1600,16 +1579,17 @@ public class HighwayBuilder extends Module {
 
                             // if it reaches here, we have taken everything we can from your ender chest, and may have also grabbed a shulker
                             // we should be finished in your ender chest, so we can break it and either continue on our way or start checking shulkers
-                            b.mc.gui.screen().onClose();
+                            b.mc.currentScreen.close();
                             breakContainer = true;
-                        } else {
+                        }
+                        else {
                             if (!b.searchEnderChest.get()) breakContainer = true;
                             handleContainerBlock(b, blockPos);
                         }
                     }
 
                     // handling when there is no container there
-                    case AirBlock _ -> {
+                    case AirBlock ignored -> {
                         // indicates we have just broken a container
                         if (breakContainer) {
                             breakContainer = false;
@@ -1621,7 +1601,7 @@ public class HighwayBuilder extends Module {
                             return;
                         }
 
-                        BlockUtils.place(blockPos, InteractionHand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, false);
+                        BlockUtils.place(blockPos, Hand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, false);
                     }
 
                     // the only valid blocks should be air, a shulker box, or an ender chest
@@ -1630,11 +1610,10 @@ public class HighwayBuilder extends Module {
                 }
             }
 
-            private boolean restockItems(HighwayBuilder b, Container inv) {
+            private boolean restockItems(HighwayBuilder b, Inventory inv) {
                 if (b.restockTask.materials) {
                     // take raw material
-                    if (grabFromInventory(inv, itemStack -> itemStack.getItem() instanceof BlockItem bi && b.blocksToPlace.get().contains(bi.getBlock())))
-                        return true;
+                    if (grabFromInventory(inv, itemStack -> itemStack.getItem() instanceof BlockItem bi && b.blocksToPlace.get().contains(bi.getBlock()))) return true;
 
                     // prefer taking raw material before echests
                     if (b.blocksToPlace.get().contains(Blocks.OBSIDIAN)) {
@@ -1642,19 +1621,19 @@ public class HighwayBuilder extends Module {
                     }
                 }
                 if (b.restockTask.pickaxes) {
-                    if (grabFromInventory(inv, itemStack -> itemStack.is(ItemTags.PICKAXES))) return true;
+                    if (grabFromInventory(inv, itemStack -> itemStack.isIn(ItemTags.PICKAXES))) return true;
                 }
                 if (b.restockTask.food) {
-                    return grabFromInventory(inv, itemStack -> Utils.isFood(itemStack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem()));
+                    return grabFromInventory(inv, itemStack -> itemStack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(itemStack.getItem()));
                 }
 
                 return false;
             }
 
             // scans the inventory, takes out the first item that matches the predicate and returns
-            private boolean grabFromInventory(Container inv, Predicate<ItemStack> filterItem) {
-                for (int i = 0; i < inv.getContainerSize(); i++) {
-                    if (filterItem.test(inv.getItem(i))) {
+            private boolean grabFromInventory(Inventory inv, Predicate<ItemStack> filterItem) {
+                for (int i = 0; i < inv.size(); i++) {
+                    if (filterItem.test(inv.getStack(i))) {
                         InvUtils.shiftClick().slotId(i);
                         return true;
                     }
@@ -1670,12 +1649,10 @@ public class HighwayBuilder extends Module {
 
                     for (ItemStack stack : ITEMS) {
                         if (b.restockTask.materials && stack.getItem() instanceof BlockItem bi) {
-                            if (b.blocksToPlace.get().contains(bi.getBlock()) || (b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && bi == Items.ENDER_CHEST))
-                                return true;
+                            if (b.blocksToPlace.get().contains(bi.getBlock()) || (b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && bi == Items.ENDER_CHEST)) return true;
                         }
-                        if (b.restockTask.pickaxes && stack.is(ItemTags.PICKAXES)) return true;
-                        if (b.restockTask.food && Utils.isFood(stack) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem()))
-                            return true;
+                        if (b.restockTask.pickaxes && stack.isIn(ItemTags.PICKAXES)) return true;
+                        if (b.restockTask.food && stack.contains(DataComponentTypes.FOOD) && !Modules.get().get(AutoEat.class).blacklist.get().contains(stack.getItem())) return true;
                     }
 
                     return false;
@@ -1684,20 +1661,20 @@ public class HighwayBuilder extends Module {
 
             private void handleContainerBlock(HighwayBuilder b, BlockPos bp) {
                 if (breakContainer) {
-                    BlockState state = b.mc.level.getBlockState(bp);
+                    BlockState state = b.mc.world.getBlockState(bp);
 
                     int toolSlot = findAndMoveBestToolToHotbar(b, state, false);
                     InvUtils.swap(toolSlot, false);
 
-                    if (b.rotation.get().mine)
-                        Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.breakBlock(bp, true));
+                    if (b.rotation.get().mine) Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.breakBlock(bp, true));
                     else BlockUtils.breakBlock(bp, true);
                 } else {
-                    BlockHitResult bhr = new BlockHitResult(Vec3.atCenterOf(bp), Direction.UP, bp, false);
-
-                    if (b.rotation.get().place)
-                        Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () -> BlockUtils.interact(bhr, InteractionHand.MAIN_HAND, true));
-                    else BlockUtils.interact(bhr, InteractionHand.MAIN_HAND, true);
+                    if (b.rotation.get().place) {
+                        Rotations.rotate(Rotations.getYaw(bp), Rotations.getPitch(bp), () ->
+                            b.mc.interactionManager.interactBlock(b.mc.player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(bp), Direction.UP, bp, false))
+                        );
+                    }
+                    else b.mc.interactionManager.interactBlock(b.mc.player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(bp), Direction.UP, bp, false));
 
                     delayTimer = b.inventoryDelay.get();
                 }
@@ -1705,8 +1682,8 @@ public class HighwayBuilder extends Module {
 
             private int countSlots(HighwayBuilder b, Predicate<ItemStack> predicate) {
                 int count = 0;
-                for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                    ItemStack stack = b.mc.player.getInventory().getItem(i);
+                for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                    ItemStack stack = b.mc.player.getInventory().getStack(i);
                     if (predicate.test(stack)) count++;
                 }
 
@@ -1743,7 +1720,8 @@ public class HighwayBuilder extends Module {
                     // mining b.blockadeType instead of BlockadeType.Shulker is the fastest fix to the module leaving
                     // some blocks behind if you start a pickaxe restock task while mining echests
                     mine(b, b.blockPosProvider.getBlockade(true, b.blockadeType.get()), true, this, this);
-                } else {
+                }
+                else {
                     stopTimer--;
                     if (stopTimer <= 0) {
                         b.setState(ThrowOutTrash, Forward);
@@ -1753,12 +1731,12 @@ public class HighwayBuilder extends Module {
         },
 
         DefuseCrystalTraps {
-            private int cooldown,shots;
-            private EndCrystal target;
+            private int cooldown, shots;
+            private EndCrystalEntity target;
 
             @Override
             protected void start(HighwayBuilder b) {
-                if (!InvUtils.find(Items.BOW).found() || (!InvUtils.find(itemStack -> itemStack.getItem() instanceof ArrowItem).found() && !b.mc.player.getAbilities().instabuild)) {
+                if (!InvUtils.find(Items.BOW).found() || (!InvUtils.find(itemStack -> itemStack.getItem() instanceof ArrowItem).found() && !b.mc.player.getAbilities().creativeMode)) {
                     b.destroyCrystalTraps.set(false);
                     b.warning("No bow found to destroy crystal traps with. Toggling the setting off.");
                     b.setState(Forward);
@@ -1770,13 +1748,13 @@ public class HighwayBuilder extends Module {
 
             /**
              * Need to perform the linked injection to ensure that vanilla code does not interfere with us drawing our
-             * bow. The {@link net.minecraft.client.Minecraft#handleKeybinds} method is only called when you are not in a screen,
-             * meaning we cannot draw our bow using {@link net.minecraft.client.Options#keyUse} since it would not work if you are in a
-             * screen. Similarly, drawing our bow by {@link net.minecraft.client.multiplayer.MultiPlayerGameMode#useItem} would get
-             * cancelled by default within the handleKeybinds method if you do not have the use key held down,
+             * bow. The {@link MinecraftClient#handleInputEvents} method is only called when you are not in a screen,
+             * meaning we cannot draw our bow using {@link GameOptions#useKey} since it would not work if you are in a
+             * screen. Similarly, drawing our bow by {@link ClientPlayerInteractionManager#interactItem} would get
+             * cancelled by default within the handleInputEvents method if you do not have the use key held down,
              * essentially meaning without the following injection it would not work if you don't have a screen open.
              *
-             * @see MinecraftMixin#wrapStopUsing(MultiPlayerGameMode, Player)
+             * @see meteordevelopment.meteorclient.mixin.MinecraftClientMixin#wrapStopUsing(ClientPlayerInteractionManager, PlayerEntity)
              */
             @Override
             protected void tick(HighwayBuilder b) {
@@ -1791,7 +1769,7 @@ public class HighwayBuilder extends Module {
                         b.destroyCrystalTraps.set(false);
                         b.warning("No bow found to destroy crystal traps with. Toggling the setting off.");
                         b.setState(Forward);
-                        b.mc.gameMode.releaseUsingItem(b.mc.player);
+                        b.mc.interactionManager.stopUsingItem(b.mc.player);
                         b.drawingBow = false;
                         return;
                     }
@@ -1799,26 +1777,27 @@ public class HighwayBuilder extends Module {
                     InvUtils.swap(slot, false);
                 }
 
-                EndCrystal potentialTarget = (EndCrystal) TargetUtils.get(entity -> {
-                    if (!(entity instanceof EndCrystal endCrystal)) return false;
+                EndCrystalEntity potentialTarget = (EndCrystalEntity) TargetUtils.get(entity -> {
+                    if (!(entity instanceof EndCrystalEntity endCrystal)) return false;
                     if (PlayerUtils.isWithin(endCrystal, 12) || !PlayerUtils.isWithin(endCrystal, 24)) return false;
                     if (b.ignoreCrystals.contains(endCrystal)) return false;
 
-                    Vec3 vec1 = new Vec3(0, 0, 0);
-                    Vec3 vec2 = new Vec3(0, 0, 0);
+                    Vec3d vec1 = new Vec3d(0, 0, 0);
+                    Vec3d vec2 = new Vec3d(0, 0, 0);
 
-                    ((IVec3) vec1).meteor$set(b.mc.player.getX(), b.mc.player.getY() + b.mc.player.getEyeHeight(), b.mc.player.getZ());
-                    ((IVec3) vec2).meteor$set(entity.getX(), entity.getY() + 0.5, entity.getZ());
-                    return b.mc.level.clip(new ClipContext(vec1, vec2, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, b.mc.player)).getType() == HitResult.Type.MISS;
+                    ((IVec3d) vec1).meteor$set(b.mc.player.getX(), b.mc.player.getY() + b.mc.player.getStandingEyeHeight(), b.mc.player.getZ());
+                    ((IVec3d) vec2).meteor$set(entity.getX(), entity.getY() + 0.5, entity.getZ());
+                    return b.mc.world.raycast(new RaycastContext(vec1, vec2, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, b.mc.player)).getType() == HitResult.Type.MISS;
                 }, SortPriority.LowestDistance);
 
                 if (target == null || target.isRemoved()) {
                     if (potentialTarget == null) {
                         b.setState(Forward);
-                        b.mc.gameMode.releaseUsingItem(b.mc.player);
+                        b.mc.interactionManager.stopUsingItem(b.mc.player);
                         b.drawingBow = false;
                         return;
-                    } else {
+                    }
+                    else {
                         target = potentialTarget;
                         shots = 0;
                     }
@@ -1828,34 +1807,35 @@ public class HighwayBuilder extends Module {
                     b.ignoreCrystals.add(target);
                     b.warning("Detected potential hangup on a crystal. Adding it to ignore list and continuing forward.");
                     b.setState(Forward);
-                    b.mc.gameMode.releaseUsingItem(b.mc.player);
+                    b.mc.interactionManager.stopUsingItem(b.mc.player);
                     b.drawingBow = false;
                     return;
                 }
 
-                b.mc.player.setYRot((float) Rotations.getYaw(target));
+                b.mc.player.setYaw((float) Rotations.getYaw(target));
 
                 float pitch = aim(b, target);
-                if (Float.isNaN(pitch)) b.mc.player.setXRot((float) Rotations.getPitch(target));
-                else b.mc.player.setXRot(pitch);
+                if (Float.isNaN(pitch)) b.mc.player.setPitch((float) Rotations.getPitch(target));
+                else b.mc.player.setPitch(pitch);
 
-                if (BowItem.getPowerForTime(b.mc.player.getTicksUsingItem() - 3) >= 1.0f) {
-                    b.mc.gameMode.releaseUsingItem(b.mc.player);
+                if (BowItem.getPullProgress(b.mc.player.getItemUseTime() - 3) >= 1.0f) {
+                    b.mc.interactionManager.stopUsingItem(b.mc.player);
                     b.drawingBow = false;
                     cooldown = 20;
                     shots++;
-                } else {
+                }
+                else {
                     b.drawingBow = true;
-                    b.mc.gameMode.useItem(b.mc.player, InteractionHand.MAIN_HAND);
+                    b.mc.interactionManager.interactItem(b.mc.player, Hand.MAIN_HAND);
                 }
             }
 
             private float aim(HighwayBuilder b, Entity target) {
                 // Velocity based on bow charge.
-                float velocity = BowItem.getPowerForTime(b.mc.player.getTicksUsingItem());
+                float velocity = BowItem.getPullProgress(b.mc.player.getItemUseTime());
 
                 // Positions
-                Vec3 pos = target.position();
+                Vec3d pos = target.getEntityPos();
 
                 double relativeX = pos.x - b.mc.player.getX();
                 double relativeY = pos.y + 0.5 - b.mc.player.getEyeY(); // aiming a little bit above the bottom of the crystal, hopefully prevents shooting the floor or failing the raytrace check
@@ -1871,8 +1851,7 @@ public class HighwayBuilder extends Module {
             }
         };
 
-        protected void start(HighwayBuilder b) {
-        }
+        protected void start(HighwayBuilder b) {}
 
         protected abstract void tick(HighwayBuilder b);
 
@@ -1891,12 +1870,12 @@ public class HighwayBuilder extends Module {
                     // only want to double mine blocks that we can mine, that are not instamined, and we are not already mining
                     if (
                         BlockUtils.canBreak(pos.getBlockPos(), pos.getState())
-                            && (mineBlocksToPlace || !b.blocksToPlace.get().contains(pos.getState().getBlock()))
-                            && !BlockUtils.canInstaBreak(pos.getBlockPos()) && (!Modules.get().get(SpeedMine.class).instamine() || pos.getState().getDestroyProgress(b.mc.player, b.mc.level, pos.getBlockPos()) <= 0.5)
-                            && (b.normalMining == null || !pos.getBlockPos().equals(b.normalMining.blockPos))
-                            && (b.packetMining == null || !pos.getBlockPos().equals(b.packetMining.blockPos))
+                        && (mineBlocksToPlace || !b.blocksToPlace.get().contains(pos.getState().getBlock()))
+                        && !BlockUtils.canInstaBreak(pos.getBlockPos()) && (!Modules.get().get(SpeedMine.class).instamine() || pos.getState().calcBlockBreakingDelta(b.mc.player, b.mc.world, pos.getBlockPos()) <= 0.5)
+                        && (b.normalMining == null || !pos.getBlockPos().equals(b.normalMining.blockPos))
+                        && (b.packetMining == null || !pos.getBlockPos().equals(b.packetMining.blockPos))
                     ) {
-                        toDoubleMine.add(pos.getBlockPos().mutable());
+                        toDoubleMine.add(pos.getBlockPos().mutableCopy());
                     }
                 });
 
@@ -1907,7 +1886,7 @@ public class HighwayBuilder extends Module {
                 // have a tool to mine it with, but also we want to lock the slot to the tool while we are mining even
                 // the ArrayDequeue is empty
                 if (!toDoubleMine.isEmpty()) {
-                    int slot = findAndMoveBestToolToHotbar(b, b.mc.level.getBlockState(toDoubleMine.peek()), false);
+                    int slot = findAndMoveBestToolToHotbar(b, b.mc.world.getBlockState(toDoubleMine.peek()), false);
                     if (slot == -1) return;
 
                     InvUtils.swap(slot, false);
@@ -1938,8 +1917,7 @@ public class HighwayBuilder extends Module {
                 BlockPos mcPos = pos.getBlockPos();
                 boolean multiBreak = b.blocksPerTick.get() > 1 && BlockUtils.canInstaBreak(mcPos) && !b.rotation.get().mine;
                 if (BlockUtils.canBreak(mcPos)) {
-                    if (b.rotation.get().mine)
-                        Rotations.rotate(Rotations.getYaw(mcPos), Rotations.getPitch(mcPos), () -> BlockUtils.breakBlock(mcPos, true));
+                    if (b.rotation.get().mine) Rotations.rotate(Rotations.getYaw(mcPos), Rotations.getPitch(mcPos), () -> BlockUtils.breakBlock(mcPos, true));
                     else BlockUtils.breakBlock(mcPos, true);
                     breaking = true;
 
@@ -1999,10 +1977,9 @@ public class HighwayBuilder extends Module {
                 if (b.count >= it.placementsPerTick(b)) return;
                 if (b.placeTimer > 0) return;
 
-                if (pos.getBlockPos().distToCenterSqr(b.mc.player.getEyePosition()) > b.placeRange.get() * b.placeRange.get())
-                    continue;
+                if (pos.getBlockPos().getSquaredDistance(b.mc.player.getEyePos()) > b.placeRange.get() * b.placeRange.get()) continue;
 
-                if (BlockUtils.place(pos.getBlockPos(), InteractionHand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, true)) {
+                if (BlockUtils.place(pos.getBlockPos(), Hand.MAIN_HAND, slot, b.rotation.get().place, 0, true, true, true)) {
                     placed = true;
                     b.blocksPlaced++;
                     b.placeTimer = b.placeDelay.get();
@@ -2017,8 +1994,12 @@ public class HighwayBuilder extends Module {
             if (finishedPlacing || !placed) b.setState(nextState);
         }
 
-        private int findSlot(Predicate<ItemStack> predicate, boolean hotbar) {
-            return InvUtils.find(predicate, hotbar ? SlotUtils.HOTBAR_START : SlotUtils.MAIN_START, hotbar ? SlotUtils.HOTBAR_END : SlotUtils.MAIN_END).slot();
+        private int findSlot(HighwayBuilder b, Predicate<ItemStack> predicate, boolean hotbar) {
+            for (int i = hotbar ? 0 : 9; i < (hotbar ? 9 : b.mc.player.getInventory().getMainStacks().size()); i++) {
+                if (predicate.test(b.mc.player.getInventory().getStack(i))) return i;
+            }
+
+            return -1;
         }
 
         protected int findHotbarSlot(HighwayBuilder b, boolean replaceTools) {
@@ -2029,7 +2010,7 @@ public class HighwayBuilder extends Module {
 
             // Loop hotbar
             for (int i = 0; i < 9; i++) {
-                ItemStack itemStack = b.mc.player.getInventory().getItem(i);
+                ItemStack itemStack = b.mc.player.getInventory().getStack(i);
 
                 // Return if the slot is empty
                 if (itemStack.isEmpty()) return i;
@@ -2062,17 +2043,27 @@ public class HighwayBuilder extends Module {
             return -1;
         }
 
-        protected boolean hasItem(Predicate<ItemStack> predicate) {
-            return InvUtils.find(predicate, SlotUtils.HOTBAR_START, SlotUtils.MAIN_END).found();
+        protected boolean hasItem(HighwayBuilder b, Predicate<ItemStack> predicate) {
+            for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                if (predicate.test(b.mc.player.getInventory().getStack(i))) return true;
+            }
+
+            return false;
         }
 
-        protected int countItem(Predicate<ItemStack> predicate) {
-            return InvUtils.find(predicate, SlotUtils.HOTBAR_START, SlotUtils.MAIN_END).count();
+        protected int countItem(HighwayBuilder b, Predicate<ItemStack> predicate) {
+            int count = 0;
+            for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                ItemStack stack = b.mc.player.getInventory().getStack(i);
+                if (predicate.test(stack)) count += stack.getCount();
+            }
+
+            return count;
         }
 
         protected int findAndMoveToHotbar(HighwayBuilder b, Predicate<ItemStack> predicate) {
             // Check hotbar
-            int slot = findSlot(predicate, true);
+            int slot = findSlot(b, predicate, true);
             if (slot != -1) return slot;
 
             // Find hotbar slot to move to
@@ -2080,7 +2071,7 @@ public class HighwayBuilder extends Module {
             if (hotbarSlot == -1) return -1;
 
             // Check inventory
-            slot = findSlot(predicate, false);
+            slot = findSlot(b, predicate, false);
 
             // Return if no items were found
             if (slot == -1) return -1;
@@ -2100,10 +2091,10 @@ public class HighwayBuilder extends Module {
             double bestScore = -1;
             int bestSlot = -1;
 
-            for (int i = 0; i < b.mc.player.getInventory().getNonEquipmentItems().size(); i++) {
-                double score = AutoTool.getScore(b.mc.player.getInventory().getItem(i), blockState, false, false, AutoTool.EnchantPreference.None, itemStack -> {
+            for (int i = 0; i < b.mc.player.getInventory().getMainStacks().size(); i++) {
+                double score = AutoTool.getScore(b.mc.player.getInventory().getStack(i), blockState, false, false, AutoTool.EnchantPreference.None, itemStack -> {
                     if (noSilkTouch && Utils.hasEnchantment(itemStack, Enchantments.SILK_TOUCH)) return false;
-                    return !b.dontBreakTools.get() || itemStack.getMaxDamage() - itemStack.getDamageValue() > (itemStack.getMaxDamage() * (b.breakDurability.get() / 100));
+                    return !b.dontBreakTools.get() || itemStack.getMaxDamage() - itemStack.getDamage() > (itemStack.getMaxDamage() * (b.breakDurability.get() / 100));
                 });
 
                 if (score > bestScore) {
@@ -2114,16 +2105,17 @@ public class HighwayBuilder extends Module {
 
             if (bestSlot == -1) return b.mc.player.getInventory().getSelectedSlot();
 
-            ItemStack bestStack = b.mc.player.getInventory().getItem(bestSlot);
-            if (bestStack.is(ItemTags.PICKAXES)) {
-                int count = countItem(stack -> stack.is(ItemTags.PICKAXES));
+            ItemStack bestStack = b.mc.player.getInventory().getStack(bestSlot);
+            if (bestStack.isIn(ItemTags.PICKAXES)) {
+                int count = countItem(b, stack -> stack.isIn(ItemTags.PICKAXES));
 
                 // If we are in the process of restocking pickaxes and happen to need one, we should allow using it
                 // as long as it has enough durability, since we will obtain more shortly thereafter
-                if (count <= b.savePickaxes.get() && !(b.restockTask.pickaxes && bestStack.getMaxDamage() - bestStack.getDamageValue() > (bestStack.getMaxDamage() * (b.breakDurability.get() / 100)))) {
+                if (count <= b.savePickaxes.get() && !(b.restockTask.pickaxes && bestStack.getMaxDamage() - bestStack.getDamage() > (bestStack.getMaxDamage() * (b.breakDurability.get() / 100)))) {
                     if (!b.restockTask.pickaxes && (b.searchEnderChest.get() || b.searchShulkers.get())) {
                         b.restockTask.setPickaxes();
-                    } else {
+                    }
+                    else {
                         b.error("Found less than the minimum amount of pickaxes required: " + count + "/" + (b.savePickaxes.get() + 1));
                     }
 
@@ -2150,13 +2142,15 @@ public class HighwayBuilder extends Module {
             int slot = findAndMoveToHotbar(b, itemStack -> itemStack.getItem() instanceof BlockItem blockItem && b.blocksToPlace.get().contains(blockItem.getBlock()));
 
             if (slot == -1) {
-                if (b.mineEnderChests.get() && b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(stack -> stack.getItem().equals(Items.ENDER_CHEST)) > b.saveEchests.get()) {
+                if (b.mineEnderChests.get() && b.blocksToPlace.get().contains(Blocks.OBSIDIAN) && countItem(b, stack -> stack.getItem().equals(Items.ENDER_CHEST)) > b.saveEchests.get()) {
                     // can grind echests for obsidian
                     b.setState(MineEnderChests);
-                } else if (b.searchEnderChest.get() || b.searchShulkers.get()) {
+                }
+                else if (b.searchEnderChest.get() || b.searchShulkers.get()) {
                     // start restocking if we're allowed
                     b.restockTask.setMaterials();
-                } else {
+                }
+                else {
                     b.error("Out of blocks to place.");
                 }
 
@@ -2178,10 +2172,9 @@ public class HighwayBuilder extends Module {
 
     private interface MBPIterator extends Iterator<MBlockPos>, Iterable<MBlockPos> {
         void save();
-
         void restore();
 
-        @NonNull
+        @NotNull
         @Override
         default Iterator<MBlockPos> iterator() {
             return this;
@@ -2245,19 +2238,17 @@ public class HighwayBuilder extends Module {
 
     private interface IBlockPosProvider {
         MBPIterator getFront();
-
         MBPIterator getFloor();
 
         /**
          * state:
-         * 1 for above the railings,
-         * 0 for the railings themselves,
-         * -1 for the block under the railings
+         *  1 for above the railings,
+         *  0 for the railings themselves,
+         *  -1 for the block under the railings
          */
         MBPIterator getRailings(int state);
 
         MBPIterator getLiquids();
-
         MBPIterator getBlockade(boolean mine, BlockadeType type);
     }
 
@@ -2527,8 +2518,7 @@ public class HighwayBuilder extends Module {
                 }
 
                 private void initPos() {
-                    if (i == 0)
-                        pos.coerceBlockLevel(mc.player).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft() - 1);
+                    if (i == 0) pos.coerceBlockLevel(mc.player).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft() - 1);
                     else pos.coerceBlockLevel(mc.player).offset(dir).offset(leftDir, getWidthLeft());
                 }
 
@@ -2581,8 +2571,7 @@ public class HighwayBuilder extends Module {
                 }
 
                 private void initPos() {
-                    if (i == 0)
-                        pos.coerceBlockLevel(mc.player).add(0, -1, 0).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft() - 1);
+                    if (i == 0) pos.coerceBlockLevel(mc.player).add(0, -1, 0).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft() - 1);
                     else pos.coerceBlockLevel(mc.player).add(0, -1, 0).offset(dir).offset(leftDir, getWidthLeft());
                 }
 
@@ -2633,8 +2622,7 @@ public class HighwayBuilder extends Module {
                 }
 
                 private void initPos() {
-                    if (i == 0)
-                        pos.coerceBlockLevel(mc.player).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft());
+                    if (i == 0) pos.coerceBlockLevel(mc.player).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft());
                     else pos.coerceBlockLevel(mc.player).offset(dir.rotateRight()).offset(rightDir, getWidthRight());
                 }
 
@@ -2673,7 +2661,7 @@ public class HighwayBuilder extends Module {
 
                 @Override
                 public boolean hasNext() {
-                    if (m && i == 1 && y == height.get() && w == getWidth() - 1) return false;
+                    if (m && i == 1 && y == height.get() &&  w == getWidth() - 1) return false;
                     return i < 2 && w < getWidth() && y < height.get() + 1;
                 }
 
@@ -2706,8 +2694,7 @@ public class HighwayBuilder extends Module {
                 }
 
                 private void initPos() {
-                    if (i == 0)
-                        pos.coerceBlockLevel(mc.player).offset(dir).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft());
+                    if (i == 0) pos.coerceBlockLevel(mc.player).offset(dir).offset(dir.rotateLeft()).offset(leftDir, getWidthLeft());
                     else pos.coerceBlockLevel(mc.player).offset(dir, 2).offset(leftDir, getWidthLeft() + (m ? 1 : 0));
                 }
 
@@ -2810,25 +2797,25 @@ public class HighwayBuilder extends Module {
         public DoubleMineBlock(HighwayBuilder b, BlockPos pos) {
             this.b = b;
             this.blockPos = pos;
-            this.blockState = b.mc.level.getBlockState(this.blockPos);
+            this.blockState = b.mc.world.getBlockState(this.blockPos);
             this.block = this.blockState.getBlock();
             this.direction = BlockUtils.getDirection(pos);
             this.packet = false;
         }
 
         public DoubleMineBlock startDestroying() {
-            b.mc.gameMode.startPrediction(b.mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, this.blockPos, this.direction, sequence));
-            normalStartTime = b.mc.player.tickCount;
+            b.mc.interactionManager.sendSequencedPacket(b.mc.world, (sequence) -> new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, this.blockPos, this.direction, sequence));
+            normalStartTime = b.mc.player.age;
             return this;
         }
 
         public DoubleMineBlock stopDestroying() {
-            b.mc.gameMode.startPrediction(b.mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, this.blockPos, this.direction, sequence));
+            b.mc.interactionManager.sendSequencedPacket(b.mc.world, (sequence) -> new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, this.blockPos, this.direction, sequence));
             return this;
         }
 
         public DoubleMineBlock packetMine() {
-            packetStartTime = b.mc.player.tickCount;
+            packetStartTime = b.mc.player.age;
             packet = true;
             return stopDestroying();
         }
@@ -2838,33 +2825,33 @@ public class HighwayBuilder extends Module {
         }
 
         public boolean shouldRemove() {
-            boolean distance = !packet && !PlayerUtils.isWithinReach(blockPos.getX() + direction.getStepX(), blockPos.getY() + direction.getStepY(), blockPos.getZ() + direction.getStepZ());
+            boolean distance = !packet && Utils.distance(b.mc.player.getEyePos().x, b.mc.player.getEyePos().y, b.mc.player.getEyePos().z, blockPos.getX() + direction.getOffsetX(), blockPos.getY() + direction.getOffsetY(), blockPos.getZ() + direction.getOffsetZ()) > b.mc.player.getBlockInteractionRange();
 
             // a minimum amount of time needs to have elapsed for the timeout check to occur, otherwise it may trigger
             // when it isn't supposed to due to latency
-            boolean timeout = progress() > 2 && (b.mc.player.tickCount - (packet ? packetStartTime : normalStartTime) > 60);
+            boolean timeout = progress() > 2 && (b.mc.player.age - (packet ? packetStartTime : normalStartTime) > 60);
 
             return distance || timeout;
         }
 
         public double progress() {
             int slot = b.mc.player.getInventory().getSelectedSlot();
-            return BlockUtils.getBreakDelta(slot, blockState) * ((b.mc.player.tickCount - (packet ? packetStartTime : normalStartTime)) + 1);
+            return BlockUtils.getBreakDelta(slot , blockState) * ((b.mc.player.age - (packet ? packetStartTime : normalStartTime)) + 1);
         }
 
-        public void renderLetter(GuiGraphicsExtractor graphics) {
+        public void renderLetter() {
             vec3.set(blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5);
             if (!NametagUtils.to2D(vec3, 2)) return;
 
-            NametagUtils.begin(vec3, graphics);
-            TextRenderer.get().begin(graphics, 1.0, false, true);
+            NametagUtils.begin(vec3);
+            TextRenderer.get().begin(1.0, false, true);
 
             String letter = packet ? "P" : "N";
             double w = TextRenderer.get().getWidth(letter) / 2.0;
             TextRenderer.get().render(letter, -w, 0.0, Color.WHITE, true);
 
             TextRenderer.get().end();
-            NametagUtils.end(graphics);
+            NametagUtils.end();
         }
     }
 

@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.utils.misc.input;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.glfw.GLFW;
 
 public enum KeyAction {
     Press,
@@ -14,8 +14,8 @@ public enum KeyAction {
 
     public static KeyAction get(int action) {
         return switch (action) {
-            case InputConstants.PRESS -> Press;
-            case InputConstants.RELEASE -> Release;
+            case GLFW.GLFW_PRESS -> Press;
+            case GLFW.GLFW_RELEASE -> Release;
             default -> Repeat;
         };
     }

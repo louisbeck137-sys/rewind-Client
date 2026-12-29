@@ -5,15 +5,14 @@
 
 package meteordevelopment.meteorclient.systems.modules.render;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
 import it.unimi.dsi.fastutil.ints.IntFloatImmutablePair;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.ResolutionChangedEvent;
@@ -29,11 +28,10 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Categories;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.listeners.ConsumerListener;
-import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.DynamicGpuDataStorage;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
 
 import java.nio.ByteBuffer;
 
@@ -134,10 +132,7 @@ public class Blur extends Module {
             // Resize all fbos
             for (int i = 0; i < fbos.length; i++) {
                 if (fbos[i] != null) {
-                    // Closing the view only drops a reference, the texture itself has to be closed too
-                    GpuTexture texture = fbos[i].texture();
                     fbos[i].close();
-                    texture.close();
                 }
 
                 fbos[i] = createFbo(i);
@@ -153,10 +148,10 @@ public class Blur extends Module {
     private GpuTextureView createFbo(int i) {
         double scale = 1 / Math.pow(2, i);
 
-        int width = (int) (mc.getWindow().getWidth() * scale);
-        int height = (int) (mc.getWindow().getHeight() * scale);
+        int width = (int) (mc.getWindow().getFramebufferWidth() * scale);
+        int height = (int) (mc.getWindow().getFramebufferHeight() * scale);
 
-        return RenderSystem.getDevice().createTextureView(RenderSystem.getDevice().createTexture("Blur - " + i, 15, GpuFormat.RGBA8_UNORM, width, height, 1, 1));
+        return RenderSystem.getDevice().createTextureView(RenderSystem.getDevice().createTexture("Blur - " + i, 15,  TextureFormat.RGBA8, width, height, 1, 1));
     }
 
     private void onRenderAfterWorld() {
@@ -204,7 +199,7 @@ public class Blur extends Module {
         }
 
         // Initial downsample
-        renderToFbo(fbos[0], mc.gameRenderer.mainRenderTarget().getColorTextureView(), MeteorRenderPipelines.BLUR_DOWN, ubos[0]);
+        renderToFbo(fbos[0], mc.getFramebuffer().getColorAttachmentView(), MeteorRenderPipelines.BLUR_DOWN, ubos[0]);
 
         // Downsample
         for (int i = 0; i < iterations; i++) {
@@ -218,10 +213,10 @@ public class Blur extends Module {
 
         // Render output
         MeshRenderer.begin()
-            .attachments(mc.gameRenderer.mainRenderTarget())
+            .attachments(mc.getFramebuffer())
             .pipeline(MeteorRenderPipelines.BLUR_PASSTHROUGH)
             .fullscreen()
-            .sampler("u_Texture", fbos[0], RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
+            .sampler("u_Texture", fbos[0], RenderSystem.getSamplerCache().get(FilterMode.LINEAR)) // todo ???
             .end();
     }
 
@@ -231,16 +226,16 @@ public class Blur extends Module {
             .pipeline(pipeline)
             .fullscreen()
             .uniform("BlurData", ubo)
-            .sampler("u_Texture", sourceTexture, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
+            .sampler("u_Texture", sourceTexture, RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
             .end();
     }
 
     private boolean shouldRender() {
         if (!isActive()) return false;
-        Screen screen = mc.gui.screen();
+        Screen screen = mc.currentScreen;
 
         if (screen instanceof WidgetScreen) return meteor.get();
-        if (screen instanceof AbstractContainerScreen) return inventories.get();
+        if (screen instanceof HandledScreen) return inventories.get();
         if (screen instanceof ChatScreen) return chat.get();
         if (screen != null) return other.get();
 
@@ -271,10 +266,9 @@ public class Blur extends Module {
 
     private static final FixedUniformStorage<BlurUniformData> UNIFORM_STORAGE = new FixedUniformStorage<>("Meteor - Blur UBO", UNIFORM_SIZE, 6);
 
-    private record BlurUniformData(float halfTexelSizeX, float halfTexelSizeY,
-                                   float offset) implements DynamicGpuDataStorage.DynamicGpuData {
+    private record BlurUniformData(float halfTexelSizeX, float halfTexelSizeY, float offset) implements DynamicUniformStorage.Uploadable {
         @Override
-        public void write(@NonNull ByteBuffer buffer) {
+        public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
                 .putVec2(halfTexelSizeX, halfTexelSizeY)
                 .putFloat(offset);

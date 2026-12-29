@@ -5,17 +5,17 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import net.minecraft.commands.arguments.IntegerArgument;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.datafixers.util.Pair;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixin.KeyMappingAccessor;
+import meteordevelopment.meteorclient.mixin.KeyBindingAccessor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.resource.language.I18n;
+import net.minecraft.command.CommandSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,21 +23,21 @@ import java.util.List;
 public class InputCommand extends Command {
     private static final List<KeypressHandler> activeHandlers = new ArrayList<>();
 
-    private static final List<Pair<KeyMapping, String>> holdKeys = List.of(
-        Pair.of(mc.options.keyUp, "forwards"),
-        Pair.of(mc.options.keyDown, "backwards"),
-        Pair.of(mc.options.keyLeft, "left"),
-        Pair.of(mc.options.keyRight, "right"),
-        Pair.of(mc.options.keyJump, "jump"),
-        Pair.of(mc.options.keyShift, "sneak"),
-        Pair.of(mc.options.keySprint, "sprint"),
-        Pair.of(mc.options.keyUse, "use"),
-        Pair.of(mc.options.keyAttack, "attack")
+    private static final List<Pair<KeyBinding, String>> holdKeys = List.of(
+        new Pair<>(mc.options.forwardKey, "forwards"),
+        new Pair<>(mc.options.backKey, "backwards"),
+        new Pair<>(mc.options.leftKey, "left"),
+        new Pair<>(mc.options.rightKey, "right"),
+        new Pair<>(mc.options.jumpKey, "jump"),
+        new Pair<>(mc.options.sneakKey, "sneak"),
+        new Pair<>(mc.options.sprintKey, "sprint"),
+        new Pair<>(mc.options.useKey, "use"),
+        new Pair<>(mc.options.attackKey, "attack")
     );
 
-    private static final List<Pair<KeyMapping, String>> pressKeys = List.of(
-        Pair.of(mc.options.keySwapOffhand, "swap"),
-        Pair.of(mc.options.keyDrop, "drop")
+    private static final List<Pair<KeyBinding, String>> pressKeys = List.of(
+        new Pair<>(mc.options.swapHandsKey, "swap"),
+        new Pair<>(mc.options.dropKey, "drop")
     );
 
     public InputCommand() {
@@ -45,14 +45,10 @@ public class InputCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        for (Pair<KeyMapping, String> keyBinding : holdKeys) {
+    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+        for (Pair<KeyBinding, String> keyBinding : holdKeys) {
             builder.then(literal(keyBinding.getSecond())
-                .executes(_ -> {
-                    activeHandlers.add(new KeypressHandler(keyBinding.getFirst(), 1));
-                    return SINGLE_SUCCESS;
-                })
-                .then(argument("ticks", IntegerArgument.integer(1))
+                .then(argument("ticks", IntegerArgumentType.integer(1))
                     .executes(context -> {
                         activeHandlers.add(new KeypressHandler(keyBinding.getFirst(), context.getArgument("ticks", Integer.class)));
                         return SINGLE_SUCCESS;
@@ -61,25 +57,25 @@ public class InputCommand extends Command {
             );
         }
 
-        for (Pair<KeyMapping, String> keyBinding : pressKeys) {
+        for (Pair<KeyBinding, String> keyBinding : pressKeys) {
             builder.then(literal(keyBinding.getSecond())
-                .executes(_ -> {
+                .executes(context -> {
                     press(keyBinding.getFirst());
                     return SINGLE_SUCCESS;
                 })
             );
         }
 
-        for (KeyMapping keyBinding : mc.options.keyHotbarSlots) {
-            builder.then(literal(keyBinding.getName().substring(4))
-                .executes(_ -> {
+        for (KeyBinding keyBinding : mc.options.hotbarKeys) {
+            builder.then(literal(keyBinding.getId().substring(4))
+                .executes(context -> {
                     press(keyBinding);
                     return SINGLE_SUCCESS;
                 })
             );
         }
 
-        builder.then(literal("clear").executes(_ -> {
+        builder.then(literal("clear").executes(ctx -> {
             if (activeHandlers.isEmpty()) warning("No active keypress handlers.");
             else {
                 info("Cleared all keypress handlers.");
@@ -89,20 +85,20 @@ public class InputCommand extends Command {
             return SINGLE_SUCCESS;
         }));
 
-        builder.then(literal("list").executes(_ -> {
+        builder.then(literal("list").executes(ctx -> {
             if (activeHandlers.isEmpty()) warning("No active keypress handlers.");
             else {
                 info("Active keypress handlers: ");
                 for (int i = 0; i < activeHandlers.size(); i++) {
                     KeypressHandler handler = activeHandlers.get(i);
-                    info("(highlight)%d(default) - (highlight)%s %d(default) ticks left out of (highlight)%d(default).", i, I18n.get(handler.key.getName()), handler.ticks, handler.totalTicks);
+                    info("(highlight)%d(default) - (highlight)%s %d(default) ticks left out of (highlight)%d(default).", i, I18n.translate(handler.key.getId()), handler.ticks, handler.totalTicks);
                 }
             }
             return SINGLE_SUCCESS;
         }));
 
-        builder.then(literal("remove").then(argument("index", IntegerArgument.integer(0)).executes(ctx -> {
-            int index = IntegerArgument.getInteger(ctx, "index");
+        builder.then(literal("remove").then(argument("index", IntegerArgumentType.integer(0)).executes(ctx -> {
+            int index = IntegerArgumentType.getInteger(ctx, "index");
             if (index >= activeHandlers.size()) warning("Index out of range.");
             else {
                 info("Removed keypress handler.");
@@ -113,17 +109,17 @@ public class InputCommand extends Command {
         })));
     }
 
-    private static void press(KeyMapping keyBinding) {
-        KeyMappingAccessor accessor = (KeyMappingAccessor) keyBinding;
-        accessor.meteor$setClickCount(accessor.meteor$getClickCount() + 1);
+    private static void press(KeyBinding keyBinding) {
+        KeyBindingAccessor accessor = (KeyBindingAccessor) keyBinding;
+        accessor.meteor$setTimesPressed(accessor.meteor$getTimesPressed() + 1);
     }
 
     private static class KeypressHandler {
-        private final KeyMapping key;
+        private final KeyBinding key;
         private final int totalTicks;
         private int ticks;
 
-        public KeypressHandler(KeyMapping key, int ticks) {
+        public KeypressHandler(KeyBinding key, int ticks) {
             this.key = key;
             this.totalTicks = ticks;
             this.ticks = ticks;
@@ -133,12 +129,9 @@ public class InputCommand extends Command {
 
         @EventHandler
         private void onTick(TickEvent.Post event) {
-            if (ticks == totalTicks) press(key);
-
-            if (ticks-- > 0) {
-                key.setDown(true);
-            } else {
-                key.setDown(false);
+            if (ticks-- > 0) key.setPressed(true);
+            else {
+                key.setPressed(false);
                 MeteorClient.EVENT_BUS.unsubscribe(this);
                 activeHandlers.remove(this);
             }

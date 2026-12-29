@@ -27,12 +27,11 @@ public class Pitch40 extends ElytraFlightMode {
             elytraFly.toggle();
         }
 
-        pitch = 37.72F;
+        pitch = 32.0F;
     }
 
     /**
      * Create a random pitch around `pitch` that is within +/- bound/2
-     *
      * @param pitch the input pitch
      * @param bound the amount of variance
      * @return the changed pitch
@@ -46,35 +45,35 @@ public class Pitch40 extends ElytraFlightMode {
         super.onTick();
 
         /*
-        When descending, look at 37.72 deg
-        When ascending, look up at -54.77 at 5.45 degree/tick, then lower at 0.90 deg/tick until at 37.72
+        When descending, look at 32-33 deg
+        When ascending, look up at -49 at 10*pitch speed, then lower at 0.5 deg/tick until at 32-33
          */
 
         if (pitchingDown && mc.player.getY() <= elytraFly.pitch40lowerBounds.get()) {
             pitchingDown = false;
-        } else if (!pitchingDown && mc.player.getY() >= elytraFly.pitch40upperBounds.get()) {
+        }
+        else if (!pitchingDown && mc.player.getY() >= elytraFly.pitch40upperBounds.get()) {
             pitchingDown = true;
         }
 
         // Pitch upwards
         if (!pitchingDown) {
-            pitch -= randPitch(elytraFly.pitch40rotationSpeedUp.get().floatValue(), 1.0F);
+            pitch -= randPitch(elytraFly.pitch40rotationSpeed.get().floatValue(), 3.0F);
 
-            if (pitch < -54.77F) {
-                pitch = -54.77F;
+            if (pitch < -49.0) {
+                pitch = -49.0F;
                 pitchingDown = true;
             }
-            // Pitch downwards
-        } else if (pitch < 37.72F) {
-            pitch += randPitch(elytraFly.pitch40rotationSpeedDown.get().floatValue(), 0.50F);
+        // Pitch downwards
+        } else if (pitch < 32.0) {
+            pitch += randPitch(0.5F, 0.125F);
         }
 
-        mc.player.setXRot(pitch);
+        mc.player.setPitch(pitch);
     }
 
     @Override
-    public void autoTakeoff() {
-    }
+    public void autoTakeoff() {}
 
     @Override
     public void handleHorizontalSpeed(PlayerMoveEvent event) {
@@ -83,14 +82,11 @@ public class Pitch40 extends ElytraFlightMode {
     }
 
     @Override
-    public void handleVerticalSpeed(PlayerMoveEvent event) {
-    }
+    public void handleVerticalSpeed(PlayerMoveEvent event) {}
 
     @Override
-    public void handleFallMultiplier() {
-    }
+    public void handleFallMultiplier() {}
 
     @Override
-    public void handleAutopilot() {
-    }
+    public void handleAutopilot() {}
 }

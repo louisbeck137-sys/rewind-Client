@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.systems.proxies;
 
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 public enum ProxyType {
     Socks4,

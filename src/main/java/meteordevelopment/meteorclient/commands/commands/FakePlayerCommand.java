@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.commands.arguments.FakePlayerArgumentType;
@@ -14,7 +14,7 @@ import meteordevelopment.meteorclient.systems.modules.player.FakePlayer;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerManager;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.command.CommandSource;
 
 public class FakePlayerCommand extends Command {
     public FakePlayerCommand() {
@@ -22,17 +22,17 @@ public class FakePlayerCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
+    public void build(LiteralArgumentBuilder<CommandSource> builder) {
         builder.then(literal("add")
-            .executes(_ -> {
+            .executes(context -> {
                 FakePlayer fakePlayer = Modules.get().get(FakePlayer.class);
                 FakePlayerManager.add(fakePlayer.name.get(), fakePlayer.health.get(), fakePlayer.copyInv.get());
                 return SINGLE_SUCCESS;
             })
-            .then(argument("name", StringArgument.word())
+            .then(argument("name", StringArgumentType.word())
                 .executes(context -> {
                     FakePlayer fakePlayer = Modules.get().get(FakePlayer.class);
-                    FakePlayerManager.add(StringArgument.getString(context, "name"), fakePlayer.health.get(), fakePlayer.copyInv.get());
+                    FakePlayerManager.add(StringArgumentType.getString(context, "name"), fakePlayer.health.get(), fakePlayer.copyInv.get());
                     return SINGLE_SUCCESS;
                 })
             )
@@ -56,14 +56,14 @@ public class FakePlayerCommand extends Command {
         );
 
         builder.then(literal("clear")
-            .executes(_ -> {
+            .executes(context -> {
                 FakePlayerManager.clear();
                 return SINGLE_SUCCESS;
             })
         );
 
         builder.then(literal("list")
-            .executes(_ -> {
+            .executes(context -> {
                 info("--- Fake Players ((highlight)%s(default)) ---", FakePlayerManager.count());
                 FakePlayerManager.forEach(fp -> ChatUtils.info("(highlight)%s".formatted(fp.getName().getString())));
                 return SINGLE_SUCCESS;

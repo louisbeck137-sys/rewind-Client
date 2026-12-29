@@ -5,11 +5,9 @@
 
 package meteordevelopment.meteorclient.renderer.text;
 
-import org.jspecify.annotations.NonNull;
-
 public record FontInfo(String family, Type type) {
     @Override
-    public @NonNull String toString() {
+    public String toString() {
         return family + " " + type;
     }
 

@@ -8,9 +8,10 @@ package meteordevelopment.meteorclient.gui.widgets.containers;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.Click;
+import net.minecraft.util.math.MathHelper;
 
-import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
 
 public abstract class WView extends WVerticalList {
     public double maxHeight = Double.MAX_VALUE;
@@ -25,6 +26,7 @@ public abstract class WView extends WVerticalList {
     private boolean moveAfterPositionWidgets;
 
     protected boolean handleMouseOver;
+    protected boolean handlePressed;
 
     @Override
     public void init() {
@@ -50,7 +52,8 @@ public abstract class WView extends WVerticalList {
             }
 
             if (couldScroll) moveAfterPositionWidgets = true;
-        } else {
+        }
+        else {
             actualHeight = height;
             scroll = 0;
             targetScroll = 0;
@@ -62,7 +65,7 @@ public abstract class WView extends WVerticalList {
         super.onCalculateWidgetPositions();
 
         if (moveAfterPositionWidgets) {
-            scroll = Math.clamp(scroll, 0, actualHeight - height);
+            scroll = MathHelper.clamp(scroll, 0, actualHeight - height);
             targetScroll = scroll;
 
             moveCells(0, -scroll);
@@ -72,9 +75,9 @@ public abstract class WView extends WVerticalList {
     }
 
     @Override
-    public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (handleMouseOver && click.button() == MOUSE_BUTTON_LEFT && !doubled) {
-            setFocused(true);
+    public boolean onMouseClicked(Click click, boolean doubled) {
+        if (handleMouseOver && click.button() == GLFW_MOUSE_BUTTON_LEFT && !doubled) {
+            handlePressed = true;
             return true;
         }
 
@@ -82,8 +85,8 @@ public abstract class WView extends WVerticalList {
     }
 
     @Override
-    public boolean onMouseReleased(MouseButtonEvent click) {
-        if (focused) setFocused(false);
+    public boolean onMouseReleased(Click click) {
+        if (handlePressed) handlePressed = false;
 
         return false;
     }
@@ -101,14 +104,14 @@ public abstract class WView extends WVerticalList {
             }
         }
 
-        if (focused) {
+        if (handlePressed) {
             double preScroll = scroll;
             double mouseDelta = mouseY - lastMouseY;
 
             //scroll += Math.round(theme.scale(mouseDelta + mouseDelta * ((height / actualHeight) * 0.7627725)));
             //scroll += Math.round(theme.scale(mouseDelta * (1 / (height / actualHeight))));
             scroll += Math.round(mouseDelta * ((actualHeight - handleHeight() / 2) / height));
-            scroll = Math.clamp(scroll, 0, actualHeight - height);
+            scroll = MathHelper.clamp(scroll, 0, actualHeight - height);
 
             targetScroll = scroll;
 
@@ -120,13 +123,9 @@ public abstract class WView extends WVerticalList {
     @Override
     public boolean onMouseScrolled(double amount) {
         if (!scrollOnlyWhenMouseOver || mouseOver) {
-            double max = actualHeight - height;
-
             targetScroll -= Math.round(theme.scale(amount * 40));
-            targetScroll = Math.clamp(targetScroll, 0, max);
-
-            // Only consume the event if the view actually scrolled, otherwise propagate to parent.
-            return targetScroll > 0 && targetScroll < max;
+            targetScroll = MathHelper.clamp(targetScroll, 0, actualHeight - height);
+            return true;
         }
 
         return false;
@@ -151,12 +150,13 @@ public abstract class WView extends WVerticalList {
         else if (targetScroll > scroll) {
             scroll += Math.round(theme.scale(delta * 300 + delta * 100 * (Math.abs(targetScroll - scroll) / 10)));
             if (scroll > targetScroll) scroll = targetScroll;
-        } else if (targetScroll < scroll) {
+        }
+        else if (targetScroll < scroll) {
             scroll -= Math.round(theme.scale(delta * 300 + delta * 100 * (Math.abs(targetScroll - scroll) / 10)));
             if (scroll < targetScroll) scroll = targetScroll;
         }
 
-        scroll = Math.clamp(scroll, 0, max);
+        scroll = MathHelper.clamp(scroll, 0, max);
 
         double change = scroll - preScroll;
         if (change != 0) moveCells(0, -change);
@@ -164,13 +164,7 @@ public abstract class WView extends WVerticalList {
 
     @Override
     protected boolean propagateEvents(WWidget widget) {
-        if (widget.isFocused()) return true;
-
-        // Propagate to any visible view, to allow inputs even when not hovered
-        if (widget instanceof WView) return isWidgetInView(widget);
-
-        // Propagate to any visible widget while the view is hovered
-        return mouseOver && isWidgetInView(widget);
+        return (mouseOver && isWidgetInView(widget)) || widget.isFocused();
     }
 
     protected double handleWidth() {

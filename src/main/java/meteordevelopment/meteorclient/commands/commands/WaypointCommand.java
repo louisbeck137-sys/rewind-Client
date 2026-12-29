@@ -5,7 +5,7 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import meteordevelopment.meteorclient.commands.Command;
@@ -14,9 +14,9 @@ import meteordevelopment.meteorclient.commands.arguments.WaypointArgumentType;
 import meteordevelopment.meteorclient.systems.waypoints.Waypoint;
 import meteordevelopment.meteorclient.systems.waypoints.Waypoints;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
-import net.minecraft.ChatFormatting;
-import net.minecraft.commands.suggestions.SuggestionContext;
-import net.minecraft.core.BlockPos;
+import net.minecraft.command.CommandSource;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
 
 public class WaypointCommand extends Command {
     public WaypointCommand() {
@@ -24,11 +24,11 @@ public class WaypointCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        builder.then(literal("list").executes(_ -> {
+    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+        builder.then(literal("list").executes(context -> {
             if (Waypoints.get().isEmpty()) error("No created waypoints.");
             else {
-                info(ChatFormatting.WHITE + "Created Waypoints:");
+                info(Formatting.WHITE + "Created Waypoints:");
                 for (Waypoint waypoint : Waypoints.get()) {
                     info("Name: (highlight)'%s'(default), Dimension: (highlight)%s(default), Pos: (highlight)%s(default)", waypoint.name.get(), waypoint.dimension.get(), waypointPos(waypoint));
                 }
@@ -38,19 +38,19 @@ public class WaypointCommand extends Command {
 
         builder.then(literal("get").then(argument("waypoint", WaypointArgumentType.create()).executes(context -> {
             Waypoint waypoint = WaypointArgumentType.get(context);
-            info("Name: " + ChatFormatting.WHITE + waypoint.name.get());
-            info("Actual Dimension: " + ChatFormatting.WHITE + waypoint.dimension.get());
-            info("Position: " + ChatFormatting.WHITE + waypointFullPos(waypoint));
-            info("Visible: " + (waypoint.visible.get() ? ChatFormatting.GREEN + "True" : ChatFormatting.RED + "False"));
+            info("Name: " + Formatting.WHITE + waypoint.name.get());
+            info("Actual Dimension: " + Formatting.WHITE + waypoint.dimension.get());
+            info("Position: " + Formatting.WHITE + waypointFullPos(waypoint));
+            info("Visible: " + (waypoint.visible.get() ? Formatting.GREEN + "True" : Formatting.RED + "False"));
             return SINGLE_SUCCESS;
         })));
 
         builder.then(literal("add")
             .then(argument("pos", BlockPosArgumentType.blockPos())
-                .then(argument("waypoint", StringArgument.greedyString()).executes(context -> addWaypoint(context, true)))
+                .then(argument("waypoint", StringArgumentType.greedyString()).executes(context -> addWaypoint(context, true)))
             )
 
-            .then(argument("waypoint", StringArgument.greedyString()).executes(context -> addWaypoint(context, false)))
+            .then(argument("waypoint", StringArgumentType.greedyString()).executes(context -> addWaypoint(context, false)))
         );
 
         builder.then(literal("delete").then(argument("waypoint", WaypointArgumentType.create()).executes(context -> {
@@ -80,12 +80,12 @@ public class WaypointCommand extends Command {
         return "X: " + waypoint.pos.get().getX() + ", Y: " + waypoint.pos.get().getY() + ", Z: " + waypoint.pos.get().getZ();
     }
 
-    private int addWaypoint(CommandContext<SuggestionContext> context, boolean withCoords) {
+    private int addWaypoint(CommandContext<CommandSource> context, boolean withCoords) {
         if (mc.player == null) return -1;
 
-        BlockPos pos = withCoords ? BlockPosArgumentType.getBlockPos(context, "pos") : mc.player.blockPosition().above(2);
+        BlockPos pos = withCoords ? BlockPosArgumentType.getBlockPos(context, "pos") : mc.player.getBlockPos().up(2);
         Waypoint waypoint = new Waypoint.Builder()
-            .name(StringArgument.getString(context, "waypoint"))
+            .name(StringArgumentType.getString(context, "waypoint"))
             .pos(pos)
             .dimension(PlayerUtils.getDimension())
             .build();

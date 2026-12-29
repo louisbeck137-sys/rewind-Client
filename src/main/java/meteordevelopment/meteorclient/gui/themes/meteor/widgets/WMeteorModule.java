@@ -11,14 +11,14 @@ import meteordevelopment.meteorclient.gui.themes.meteor.MeteorWidget;
 import meteordevelopment.meteorclient.gui.utils.AlignmentX;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
 import meteordevelopment.meteorclient.systems.modules.Module;
+import net.minecraft.util.math.MathHelper;
 
-import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
-import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
+import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
+import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT;
 
 public class WMeteorModule extends WPressable implements MeteorWidget {
     private final Module module;
-    private final String title;
 
     private double titleWidth;
 
@@ -26,9 +26,8 @@ public class WMeteorModule extends WPressable implements MeteorWidget {
 
     private double animationProgress2;
 
-    public WMeteorModule(Module module, String title) {
+    public WMeteorModule(Module module) {
         this.module = module;
-        this.title = title;
         this.tooltip = module.description;
 
         if (module.isActive()) {
@@ -49,7 +48,7 @@ public class WMeteorModule extends WPressable implements MeteorWidget {
     protected void onCalculateSize() {
         double pad = pad();
 
-        if (titleWidth == 0) titleWidth = theme.textWidth(title);
+        if (titleWidth == 0) titleWidth = theme.textWidth(module.title);
 
         width = pad + titleWidth + pad;
         height = pad + theme.textHeight() + pad;
@@ -57,8 +56,8 @@ public class WMeteorModule extends WPressable implements MeteorWidget {
 
     @Override
     protected void onPressed(int button) {
-        if (button == MOUSE_BUTTON_LEFT) module.toggle();
-        else if (button == MOUSE_BUTTON_RIGHT) mc.gui.setScreen(theme.moduleScreen(module));
+        if (button == GLFW_MOUSE_BUTTON_LEFT) module.toggle();
+        else if (button == GLFW_MOUSE_BUTTON_RIGHT) mc.setScreen(theme.moduleScreen(module));
     }
 
     @Override
@@ -67,10 +66,10 @@ public class WMeteorModule extends WPressable implements MeteorWidget {
         double pad = pad();
 
         animationProgress1 += delta * 4 * ((module.isActive() || mouseOver) ? 1 : -1);
-        animationProgress1 = Math.clamp(animationProgress1, 0, 1);
+        animationProgress1 = MathHelper.clamp(animationProgress1, 0, 1);
 
         animationProgress2 += delta * 6 * (module.isActive() ? 1 : -1);
-        animationProgress2 = Math.clamp(animationProgress2, 0, 1);
+        animationProgress2 = MathHelper.clamp(animationProgress2, 0, 1);
 
         if (animationProgress1 > 0) {
             renderer.quad(x, y, width * animationProgress1, height, theme.moduleBackground.get());
@@ -84,10 +83,11 @@ public class WMeteorModule extends WPressable implements MeteorWidget {
 
         if (theme.moduleAlignment.get() == AlignmentX.Center) {
             x += w / 2 - titleWidth / 2;
-        } else if (theme.moduleAlignment.get() == AlignmentX.Right) {
+        }
+        else if (theme.moduleAlignment.get() == AlignmentX.Right) {
             x += w - titleWidth;
         }
 
-        renderer.text(title, x, y + pad, theme.textColor.get(), false);
+        renderer.text(module.title, x, y + pad, theme.textColor.get(), false);
     }
 }

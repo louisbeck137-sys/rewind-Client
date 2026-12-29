@@ -9,14 +9,12 @@ import meteordevelopment.meteorclient.renderer.Fonts;
 import meteordevelopment.meteorclient.renderer.text.FontFace;
 import meteordevelopment.meteorclient.renderer.text.FontFamily;
 import meteordevelopment.meteorclient.renderer.text.FontInfo;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtCompound;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 public class FontFaceSetting extends Setting<FontFace> {
-    private static final List<String> SUGGESTIONS = List.of("JetBrainsMono-Regular", "Arial-Bold");
-
     public FontFaceSetting(String name, String description, FontFace defaultValue, Consumer<FontFace> onChanged, Consumer<Setting<FontFace>> onModuleActivated, IVisible visible) {
         super(name, description, defaultValue, onChanged, onModuleActivated, visible);
     }
@@ -30,7 +28,8 @@ public class FontFaceSetting extends Setting<FontFace> {
             if (family.getName().replace(" ", "").equals(split[0])) {
                 try {
                     return family.get(FontInfo.Type.valueOf(split[1]));
-                } catch (IllegalArgumentException _) {
+                }
+                catch (IllegalArgumentException ignored) {
                     return null;
                 }
             }
@@ -40,8 +39,8 @@ public class FontFaceSetting extends Setting<FontFace> {
     }
 
     @Override
-    public Iterable<String> getSuggestions() {
-        return SUGGESTIONS;
+    public List<String> getSuggestions() {
+        return List.of("JetBrainsMono-Regular", "Arial-Bold");
     }
 
     @Override
@@ -57,28 +56,34 @@ public class FontFaceSetting extends Setting<FontFace> {
     }
 
     @Override
-    protected CompoundTag save(CompoundTag tag) {
+    protected NbtCompound save(NbtCompound tag) {
         tag.putString("family", get().info.family());
         tag.putString("type", get().info.type().toString());
         return tag;
     }
 
     @Override
-    protected FontFace load(CompoundTag tag) {
-        String family = tag.getStringOr("family", "");
-        FontInfo.Type type = FontInfo.Type.fromString(tag.getStringOr("type", ""));
+    protected FontFace load(NbtCompound tag) {
+        String family = tag.getString("family", "");
+        FontInfo.Type type;
 
-        for (FontFamily fontFamily : Fonts.FONT_FAMILIES) {
-            if (!fontFamily.getName().equals(family)) continue;
-
-            FontFace face = fontFamily.get(type);
-            if (face != null) {
-                set(face);
-                return get();
-            }
+        try {
+            type = FontInfo.Type.valueOf(tag.getString("type", ""));
+        }
+        catch (IllegalArgumentException ignored) {
+            set(Fonts.DEFAULT_FONT);
+            return get();
         }
 
-        set(Fonts.DEFAULT_FONT);
+        boolean changed = false;
+        for (FontFamily fontFamily : Fonts.FONT_FAMILIES) {
+            if (fontFamily.getName().equals(family)) {
+                set(fontFamily.get(type));
+                changed = true;
+            }
+        }
+        if (!changed) set(Fonts.DEFAULT_FONT);
+
         return get();
     }
 

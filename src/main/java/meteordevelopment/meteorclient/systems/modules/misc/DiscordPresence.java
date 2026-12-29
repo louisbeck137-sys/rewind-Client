@@ -7,8 +7,6 @@ package meteordevelopment.meteorclient.systems.modules.misc;
 
 //Created by squidoodly
 
-import com.mojang.blaze3d.Blaze3D;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import meteordevelopment.discordipc.DiscordIPC;
 import meteordevelopment.discordipc.RichPresence;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -25,19 +23,20 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.misc.MeteorStarscript;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screens.*;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.options.*;
-import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
-import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
-import net.minecraft.client.gui.screens.worldselection.AbstractGameRulesScreen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.client.gui.screens.worldselection.EditWorldScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.realms.RealmsScreen;
+import net.minecraft.client.gui.screen.CreditsScreen;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.multiplayer.AddServerScreen;
+import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.screen.multiplayer.DirectConnectScreen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.option.*;
+import net.minecraft.client.gui.screen.pack.PackScreen;
+import net.minecraft.client.gui.screen.world.*;
+import net.minecraft.client.realms.gui.screen.RealmsScreen;
+import net.minecraft.util.Pair;
+import net.minecraft.util.Util;
 import org.meteordev.starscript.Script;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,7 +55,7 @@ public class DiscordPresence extends Module {
         .name("line-1-messages")
         .description("Messages used for the first line.")
         .defaultValue("{player}", "{server}")
-        .onChanged(_ -> recompileLine1())
+        .onChanged(strings -> recompileLine1())
         .renderer(StarscriptTextBoxRenderer.class)
         .build()
     );
@@ -83,7 +82,7 @@ public class DiscordPresence extends Module {
         .name("line-2-messages")
         .description("Messages used for the second line.")
         .defaultValue("Meteor on Crack!", "{round(server.tps, 1)} TPS", "Playing on {server.difficulty} difficulty.", "{server.player_count} Players online")
-        .onChanged(_ -> recompileLine2())
+        .onChanged(strings -> recompileLine2())
         .renderer(StarscriptTextBoxRenderer.class)
         .build()
     );
@@ -115,7 +114,7 @@ public class DiscordPresence extends Module {
     private final List<Script> line2Scripts = new ArrayList<>();
     private int line2Ticks, line2I;
 
-    public static final Object2ObjectLinkedOpenHashMap<String, String> customStates = new Object2ObjectLinkedOpenHashMap<>();
+    public static final List<Pair<String, String>> customStates = new ArrayList<>();
 
     static {
         registerCustomState("com.terraformersmc.modmenu.gui", "Browsing mods");
@@ -128,18 +127,21 @@ public class DiscordPresence extends Module {
         runInMainMenu = true;
     }
 
-    /**
-     * Registers a custom state to be used when the current screen is a class in the specified package.
-     */
+    /** Registers a custom state to be used when the current screen is a class in the specified package. */
     public static void registerCustomState(String packageName, String state) {
-        customStates.put(packageName, state);
+        for (var pair : customStates) {
+            if (pair.getLeft().equals(packageName)) {
+                pair.setRight(state);
+                return;
+            }
+        }
+
+        customStates.add(new Pair<>(packageName, state));
     }
 
-    /**
-     * The package name must match exactly to the one provided through {@link #registerCustomState(String, String)}.
-     */
+    /** The package name must match exactly to the one provided through {@link #registerCustomState(String, String)}. */
     public static void unregisterCustomState(String packageName) {
-        customStates.remove(packageName);
+        customStates.removeIf(pair -> pair.getLeft().equals(packageName));
     }
 
     @Override
@@ -201,7 +203,8 @@ public class DiscordPresence extends Module {
             update = true;
 
             ticks = 0;
-        } else ticks++;
+        }
+        else ticks++;
 
         if (Utils.canUpdate()) {
             // Line 1
@@ -237,32 +240,30 @@ public class DiscordPresence extends Module {
 
                 line2Ticks = 0;
             } else line2Ticks++;
-        } else {
+        }
+        else {
             if (!lastWasInMainMenu) {
                 rpc.setDetails(MeteorClient.NAME + " " + (MeteorClient.BUILD_NUMBER.isEmpty() ? MeteorClient.VERSION : MeteorClient.VERSION + " " + MeteorClient.BUILD_NUMBER));
 
-                if (mc.gui.screen() instanceof TitleScreen) rpc.setState("Looking at title screen");
-                else if (mc.gui.screen() instanceof SelectWorldScreen) rpc.setState("Selecting world");
-                else if (mc.gui.screen() instanceof CreateWorldScreen || mc.gui.screen() instanceof AbstractGameRulesScreen)
-                    rpc.setState("Creating world");
-                else if (mc.gui.screen() instanceof EditWorldScreen) rpc.setState("Editing world");
-                else if (mc.gui.screen() instanceof LevelLoadingScreen) rpc.setState("Loading world");
-                else if (mc.gui.screen() instanceof JoinMultiplayerScreen) rpc.setState("Selecting server");
-                else if (mc.gui.screen() instanceof ManageServerScreen) rpc.setState("Adding server");
-                else if (mc.gui.screen() instanceof ConnectScreen || mc.gui.screen() instanceof DirectJoinServerScreen)
-                    rpc.setState("Connecting to server");
-                else if (mc.gui.screen() instanceof WidgetScreen) rpc.setState("Browsing Meteor's GUI");
-                else if (mc.gui.screen() instanceof OptionsScreen || mc.gui.screen() instanceof SkinCustomizationScreen || mc.gui.screen() instanceof SoundOptionsScreen || mc.gui.screen() instanceof VideoSettingsScreen || mc.gui.screen() instanceof ControlsScreen || mc.gui.screen() instanceof LanguageSelectScreen || mc.gui.screen() instanceof ChatOptionsScreen || mc.gui.screen() instanceof PackSelectionScreen || mc.gui.screen() instanceof AccessibilityOptionsScreen)
-                    rpc.setState("Changing options");
-                else if (mc.gui.screen() instanceof WinScreen) rpc.setState("Reading credits");
-                else if (mc.gui.screen() instanceof RealmsScreen) rpc.setState("Browsing Realms");
+                if (mc.currentScreen instanceof TitleScreen) rpc.setState("Looking at title screen");
+                else if (mc.currentScreen instanceof SelectWorldScreen) rpc.setState("Selecting world");
+                else if (mc.currentScreen instanceof CreateWorldScreen || mc.currentScreen instanceof EditGameRulesScreen) rpc.setState("Creating world");
+                else if (mc.currentScreen instanceof EditWorldScreen) rpc.setState("Editing world");
+                else if (mc.currentScreen instanceof LevelLoadingScreen) rpc.setState("Loading world");
+                else if (mc.currentScreen instanceof MultiplayerScreen) rpc.setState("Selecting server");
+                else if (mc.currentScreen instanceof AddServerScreen) rpc.setState("Adding server");
+                else if (mc.currentScreen instanceof ConnectScreen || mc.currentScreen instanceof DirectConnectScreen) rpc.setState("Connecting to server");
+                else if (mc.currentScreen instanceof WidgetScreen) rpc.setState("Browsing Meteor's GUI");
+                else if (mc.currentScreen instanceof OptionsScreen || mc.currentScreen instanceof SkinOptionsScreen || mc.currentScreen instanceof SoundOptionsScreen || mc.currentScreen instanceof VideoOptionsScreen || mc.currentScreen instanceof ControlsOptionsScreen || mc.currentScreen instanceof LanguageOptionsScreen || mc.currentScreen instanceof ChatOptionsScreen || mc.currentScreen instanceof PackScreen || mc.currentScreen instanceof AccessibilityOptionsScreen) rpc.setState("Changing options");
+                else if (mc.currentScreen instanceof CreditsScreen) rpc.setState("Reading credits");
+                else if (mc.currentScreen instanceof RealmsScreen) rpc.setState("Browsing Realms");
                 else {
                     boolean setState = false;
-                    if (mc.gui.screen() != null) {
-                        String className = mc.gui.screen().getClass().getName();
-                        for (var entry : customStates.object2ObjectEntrySet()) {
-                            if (className.startsWith(entry.getKey())) {
-                                rpc.setState(entry.getValue());
+                    if (mc.currentScreen != null) {
+                        String className = mc.currentScreen.getClass().getName();
+                        for (var pair : customStates) {
+                            if (className.startsWith(pair.getLeft())) {
+                                rpc.setState(pair.getRight());
                                 setState = true;
                                 break;
                             }
@@ -289,7 +290,7 @@ public class DiscordPresence extends Module {
     @Override
     public WWidget getWidget(GuiTheme theme) {
         WButton help = theme.button("Open documentation.");
-        help.action = () -> Blaze3D.openUri(URI.create("https://github.com/MeteorDevelopment/meteor-client/wiki/Starscript"));
+        help.action = () -> Util.getOperatingSystem().open("https://github.com/MeteorDevelopment/meteor-client/wiki/Starscript");
 
         return help;
     }

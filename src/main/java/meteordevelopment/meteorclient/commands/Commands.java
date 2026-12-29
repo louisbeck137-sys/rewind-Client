@@ -10,13 +10,12 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.commands.commands.*;
 import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
-import meteordevelopment.meteorclient.mixin.SuggestionBoxAccessor;
 import meteordevelopment.meteorclient.pathing.PathManagers;
 import meteordevelopment.meteorclient.utils.PostInit;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.commands.SuggestionBox;
-import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.command.CommandRegistryAccess;
+import net.minecraft.command.CommandSource;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,8 +25,7 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class Commands {
     public static final List<Command> COMMANDS = new ArrayList<>();
-    public static CommandDispatcher<SuggestionContext> DISPATCHER = new CommandDispatcher<>();
-    public static SuggestionBox SUGGESTION_BOX = SuggestionBoxAccessor.meteor$create(DISPATCHER);
+    public static CommandDispatcher<CommandSource> DISPATCHER = new CommandDispatcher<>();
 
     @PostInit(dependencies = PathManagers.class)
     public static void init() {
@@ -69,7 +67,6 @@ public class Commands {
         add(new InputCommand());
         add(new WaspCommand());
         add(new LocateCommand());
-        add(new HelpCommand());
 
         COMMANDS.sort(Comparator.comparing(Command::getName));
 
@@ -82,7 +79,7 @@ public class Commands {
     }
 
     public static void dispatch(String message) throws CommandSyntaxException {
-        DISPATCHER.execute(SUGGESTION_BOX.parse(message, mc.getConnection().getSuggestionsProvider()).parseResults());
+        DISPATCHER.execute(message, mc.getNetworkHandler().getCommandSource());
     }
 
     public static Command get(String name) {
@@ -96,8 +93,9 @@ public class Commands {
     }
 
     /**
-     * Argument types that rely on Minecraft registries retain access to those registries. Since dynamic registries
-     * are specific to each server, we need to rebuild the command tree every time we join a server.
+     * Argument types that rely on Minecraft registries access those registries through a {@link CommandRegistryAccess}
+     * object. Since dynamic registries are specific to each server, we need to make a new CommandRegistryAccess object
+     * every time we join a server.
      * <p>
      * The command tree and by extension the {@link CommandDispatcher} also have to be rebuilt because:
      * <ol>
@@ -113,11 +111,10 @@ public class Commands {
      */
     @EventHandler
     private static void onJoin(GameJoinedEvent event) {
-        ClientPacketListener networkHandler = mc.getConnection();
-        Command.REGISTRY_ACCESS = networkHandler.registryAccess();
+        ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+        Command.REGISTRY_ACCESS = CommandRegistryAccess.of(networkHandler.getRegistryManager(), networkHandler.getEnabledFeatures());
 
         DISPATCHER = new CommandDispatcher<>();
-        SUGGESTION_BOX = SuggestionBoxAccessor.meteor$create(DISPATCHER);
         for (Command command : COMMANDS) {
             command.registerTo(DISPATCHER);
         }

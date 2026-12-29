@@ -5,18 +5,30 @@
 
 package meteordevelopment.meteorclient.renderer.text;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.joml.Matrix3x2fStack;
+import net.minecraft.client.font.TextRenderer.TextLayerType;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.util.BufferAllocator;
+import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public class VanillaTextRenderer implements TextRenderer {
     public static final VanillaTextRenderer INSTANCE = new VanillaTextRenderer();
 
-    public double scale = 2;
+    private final BufferAllocator buffer = new BufferAllocator(2048);
+    private final VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(buffer);
 
-    private GuiGraphicsExtractor graphics;
+    private final MatrixStack matrices = new MatrixStack();
+    private final Matrix4f emptyMatrix = new Matrix4f();
+
+    public double scale = 2;
+    public boolean scaleIndividually;
+
     private boolean building;
     private double alpha = 1;
 
@@ -34,26 +46,26 @@ public class VanillaTextRenderer implements TextRenderer {
         if (text.isEmpty()) return 0;
 
         if (length != text.length()) text = text.substring(0, length);
-        return (mc.font.width(text) + (shadow ? 1 : 0)) * scale;
+        return (mc.textRenderer.getWidth(text) + (shadow ? 1 : 0)) * scale;
     }
 
     @Override
     public double getHeight(boolean shadow) {
-        return (mc.font.lineHeight + (shadow ? 1 : 0)) * scale;
+        return (mc.textRenderer.fontHeight + (shadow ? 1 : 0)) * scale;
     }
 
     @Override
-    public void begin(GuiGraphicsExtractor graphics, double scale, boolean scaleOnly, boolean big) {
+    public void begin(double scale, boolean scaleOnly, boolean big) {
         if (building) throw new RuntimeException("VanillaTextRenderer.begin() called twice");
 
-        this.graphics = graphics;
         this.scale = scale * 2;
         this.building = true;
     }
 
     @Override
     public double render(String text, double x, double y, Color color, boolean shadow) {
-        if (!building) throw new RuntimeException("VanillaTextRenderer.render() called without calling begin()");
+        boolean wasBuilding = building;
+        if (!wasBuilding) begin();
 
         x += 0.5 * scale;
         y += 0.5 * scale;
@@ -61,18 +73,21 @@ public class VanillaTextRenderer implements TextRenderer {
         int preA = color.a;
         color.a = (int) (((double) color.a / 255 * alpha) * 255);
 
-        Matrix3x2fStack matrices = graphics.pose();
-        matrices.pushMatrix();
+        Matrix4f matrix = emptyMatrix;
+        if (scaleIndividually) {
+            matrices.push();
+            matrices.scale((float) scale, (float) scale, 1);
+            matrix = matrices.peek().getPositionMatrix();
+        }
 
-        matrices.scale((float) scale, (float) scale);
+        mc.textRenderer.draw(text, (float) (x / scale), (float) (y / scale), color.getPacked(), shadow, matrix, immediate, TextLayerType.NORMAL, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        double x2 = (x / scale) + mc.textRenderer.getWidth(text);
 
-        graphics.text(mc.font, text, (int) (x / scale), (int) (y / scale), color.getPacked());
-        double x2 = (x / scale) + mc.font.width(text);
-
-        matrices.popMatrix();
+        if (scaleIndividually) matrices.pop();
 
         color.a = preA;
 
+        if (!wasBuilding) end();
         return (x2 - 1) * scale;
     }
 
@@ -85,7 +100,15 @@ public class VanillaTextRenderer implements TextRenderer {
     public void end() {
         if (!building) throw new RuntimeException("VanillaTextRenderer.end() called without calling begin()");
 
-        this.graphics = null;
+        Matrix4fStack matrixStack = RenderSystem.getModelViewStack();
+
+        matrixStack.pushMatrix();
+        if (!scaleIndividually) matrixStack.scale((float) scale, (float) scale, 1);
+
+        immediate.draw();
+
+        matrixStack.popMatrix();
+
         this.scale = 2;
         this.building = false;
     }

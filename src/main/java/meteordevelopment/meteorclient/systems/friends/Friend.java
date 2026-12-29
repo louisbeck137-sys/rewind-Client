@@ -12,11 +12,11 @@ import meteordevelopment.meteorclient.utils.network.FailedHttpResponse;
 import meteordevelopment.meteorclient.utils.network.Http;
 import meteordevelopment.meteorclient.utils.render.PlayerHeadTexture;
 import meteordevelopment.meteorclient.utils.render.PlayerHeadUtils;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.player.Player;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
+import org.jetbrains.annotations.NotNull;
 
+import javax.annotation.Nullable;
 import java.net.http.HttpResponse;
 import java.util.Objects;
 import java.util.UUID;
@@ -35,10 +35,9 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
         this.headTexture = null;
     }
 
-    public Friend(Player player) {
-        this(player.getName().getString(), player.getUUID());
+    public Friend(PlayerEntity player) {
+        this(player.getName().getString(), player.getUuid());
     }
-
     public Friend(String name) {
         this(name, null);
     }
@@ -57,25 +56,21 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
 
         if (id != null) {
             res = Http.get("https://sessionserver.mojang.com/session/minecraft/profile/" + UndashedUuid.toString(id))
-                .exceptionHandler(_ -> MeteorClient.LOG.error("Error while trying to connect session server for friend '{}'", name))
+                .exceptionHandler(e -> MeteorClient.LOG.error("Error while trying to connect session server for friend '{}'", name))
                 .sendJsonResponse(APIResponse.class);
         }
 
         // Fallback to name-based lookup
         if (res == null || res.statusCode() != 200) {
             res = Http.get("https://api.mojang.com/users/profiles/minecraft/" + name)
-                .exceptionHandler(_ -> MeteorClient.LOG.error("Error while trying to update info for friend '{}'", name))
+                .exceptionHandler(e -> MeteorClient.LOG.error("Error while trying to update info for friend '{}'", name))
                 .sendJsonResponse(APIResponse.class);
         }
 
         if (res != null && res.statusCode() == 200) {
             name = res.body().name;
             id = UndashedUuid.fromStringLenient(res.body().id);
-
-            byte[] head = PlayerHeadUtils.fetchHead(id);
-            mc.execute(() -> {
-                if (head != null) headTexture = new PlayerHeadTexture(head, true);
-            });
+            mc.execute(() -> headTexture = PlayerHeadUtils.fetchHead(id));
         }
 
         // cracked accounts shouldn't be assigned ids
@@ -91,8 +86,8 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
     }
 
     @Override
-    public CompoundTag toTag() {
-        CompoundTag tag = new CompoundTag();
+    public NbtCompound toTag() {
+        NbtCompound tag = new NbtCompound();
 
         tag.putString("name", name);
         if (id != null) tag.putString("id", UndashedUuid.toString(id));
@@ -101,7 +96,7 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
     }
 
     @Override
-    public Friend fromTag(CompoundTag tag) {
+    public Friend fromTag(NbtCompound tag) {
         return this;
     }
 
@@ -119,7 +114,7 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
     }
 
     @Override
-    public int compareTo(@NonNull Friend friend) {
+    public int compareTo(@NotNull Friend friend) {
         return name.compareToIgnoreCase(friend.name);
     }
 

@@ -5,29 +5,29 @@
 
 package meteordevelopment.meteorclient.commands.commands;
 
-import net.minecraft.commands.arguments.IntegerArgument;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.movement.NoFall;
 import meteordevelopment.meteorclient.systems.modules.player.AntiHunger;
-import net.minecraft.commands.suggestions.SuggestionContext;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.command.CommandSource;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
 
 public class DamageCommand extends Command {
-    private final static SimpleCommandExceptionType INVULNERABLE = new SimpleCommandExceptionType(Component.literal("You are invulnerable."));
+    private final static SimpleCommandExceptionType INVULNERABLE = new SimpleCommandExceptionType(Text.literal("You are invulnerable."));
 
     public DamageCommand() {
         super("damage", "Damages self", "dmg");
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SuggestionContext> builder) {
-        builder.then(argument("damage", IntegerArgument.integer(1, 7)).executes(context -> {
-            int amount = IntegerArgument.getInteger(context, "damage");
+    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+        builder.then(argument("damage", IntegerArgumentType.integer(1, 7)).executes(context -> {
+            int amount = IntegerArgumentType.getInteger(context, "damage");
 
             if (mc.player.getAbilities().invulnerable) {
                 throw INVULNERABLE.create();
@@ -46,9 +46,9 @@ public class DamageCommand extends Command {
         boolean antiHunger = Modules.get().isActive(AntiHunger.class);
         if (antiHunger) Modules.get().get(AntiHunger.class).toggle();
 
-        Vec3 pos = mc.player.position();
+        Vec3d pos = mc.player.getEntityPos();
 
-        for (int i = 0; i < 80; i++) {
+        for(int i = 0; i < 80; i++) {
             sendPositionPacket(pos.x, pos.y + amount + 2.1, pos.z, false);
             sendPositionPacket(pos.x, pos.y + 0.05, pos.z, false);
         }
@@ -60,6 +60,6 @@ public class DamageCommand extends Command {
     }
 
     private void sendPositionPacket(double x, double y, double z, boolean onGround) {
-        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(x, y, z, onGround, mc.player.horizontalCollision));
+        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(x, y, z, onGround, mc.player.horizontalCollision));
     }
 }

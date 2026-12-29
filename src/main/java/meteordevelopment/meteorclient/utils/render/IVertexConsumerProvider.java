@@ -5,11 +5,8 @@
 
 package meteordevelopment.meteorclient.utils.render;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.render.VertexConsumerProvider;
 
-public interface IVertexConsumerProvider {
-    VertexConsumer getBuffer(RenderType layer);
-
+public interface IVertexConsumerProvider extends VertexConsumerProvider {
     void setOffset(int offsetX, int offsetY, int offsetZ);
 }
