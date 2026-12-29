@@ -211,99 +211,7 @@ jobs:
           test "$(sha1sum libs/canvas-fabric-mc118-1.0.2397.jar | cut -d' ' -f1)" = "$CANVAS_SHA1"
 
           rm -rf .github
-          mkdir -p .github/workflows
-          cat > .github/workflows/build.yml <<'BUILD_WORKFLOW'
-          name: Build REWIND CLIENT
 
-          on:
-            push:
-              branches:
-                - mc-1.18-v1.0
-              tags:
-                - 'mc-1.18-v*'
-            pull_request:
-              branches:
-                - mc-1.18-v1.0
-            workflow_dispatch:
-
-          permissions:
-            contents: write
-
-          jobs:
-            build:
-              runs-on: ubuntu-latest
-              steps:
-                - name: Checkout
-                  uses: actions/checkout@v4
-
-                - name: Set up Java 17
-                  uses: actions/setup-java@v4
-                  with:
-                    distribution: temurin
-                    java-version: '17'
-
-                - name: Set up Gradle
-                  uses: gradle/actions/setup-gradle@v4
-
-                - name: Fetch pinned Baritone dependency
-                  env:
-                    BARITONE_ARCHIVE_COMMIT: 98e1d6d7c4c685ccde76e1d09934dd2a446346d9
-                    BARITONE_BLOB_ID: 1ea70cce5c0510bde405327828e9fdb6c51742ba
-                    SODIUM_SHA1: f839863a6be7014b8d80058ea1f361521148d049
-                    CANVAS_SHA1: 5dbe6d861856ef81e03fb833e5fb30f2c360c06e
-                  run: |
-                    set -euo pipefail
-                    mkdir -p libs
-                    curl --fail --location --retry 3 --silent --show-error \
-                      "https://raw.githubusercontent.com/ManInMyVan/meteor-archive/$BARITONE_ARCHIVE_COMMIT/files/baritone/baritone-1.18.2-SNAPSHOT.jar" \
-                      --output libs/baritone-1.18.2-SNAPSHOT.jar
-                    test "$(stat -c '%s' libs/baritone-1.18.2-SNAPSHOT.jar)" = "498863"
-                    test "$(git hash-object libs/baritone-1.18.2-SNAPSHOT.jar)" = "$BARITONE_BLOB_ID"
-
-                    curl --fail --location --retry 3 --silent --show-error \
-                      "https://cdn.modrinth.com/data/AANobbMI/versions/mc1.18.2-0.4.1/sodium-fabric-mc1.18.2-0.4.1%2Bbuild.15.jar" \
-                      --output libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar
-                    test "$(stat -c '%s' libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar)" = "1318645"
-                    test "$(sha1sum libs/sodium-fabric-mc1.18.2-0.4.1+build.15.jar | cut -d' ' -f1)" = "$SODIUM_SHA1"
-
-                    curl --fail --location --retry 3 --silent --show-error \
-                      "https://cdn.modrinth.com/data/VOYxIjFI/versions/fabric-mc118-1.0.2397/canvas-fabric-mc118-1.0.2397.jar" \
-                      --output libs/canvas-fabric-mc118-1.0.2397.jar
-                    test "$(stat -c '%s' libs/canvas-fabric-mc118-1.0.2397.jar)" = "2275227"
-                    test "$(sha1sum libs/canvas-fabric-mc118-1.0.2397.jar | cut -d' ' -f1)" = "$CANVAS_SHA1"
-
-                - name: Build REWIND CLIENT
-                  run: |
-                    chmod +x ./gradlew
-                    ./gradlew --no-daemon clean build
-                    test -f build/libs/rewind-client-1.0.jar
-                    cp build/libs/rewind-client-1.0.jar build/libs/rewind-client-v1.0.jar
-
-                - name: Upload build artifact
-                  uses: actions/upload-artifact@v4
-                  with:
-                    name: rewind-client-v1.0-minecraft-1.18.2
-                    path: build/libs/rewind-client-v1.0.jar
-                    if-no-files-found: error
-                    retention-days: 90
-
-                - name: Create Minecraft 1.18 release
-                  if: startsWith(github.ref, 'refs/tags/mc-1.18-v')
-                  uses: softprops/action-gh-release@v2
-                  with:
-                    tag_name: ${{ github.ref_name }}
-                    target_commitish: ${{ github.sha }}
-                    name: mc-1.18 v1.0
-                    body: |
-                      # Rewind Client — Minecraft 1.18 v1.0
-
-                      Minecraft Java Edition 1.18.2 / Fabric Loader 0.14.7 / Java 17.
-
-                      Based on Meteor Client v0.4.9. The original source attribution and GPL-3.0 license are retained. The bundled Baritone component is LGPL-3.0; both license notices are included.
-                    files: build/libs/rewind-client-v1.0.jar
-                    fail_on_unmatched_files: true
-                    make_latest: false
-          BUILD_WORKFLOW
 
           chmod +x ./gradlew
           ./gradlew --no-daemon clean build
@@ -311,6 +219,7 @@ jobs:
           cp build/libs/rewind-client-1.0.jar build/libs/rewind-client-v1.0.jar
           test -f build/libs/rewind-client-v1.0.jar
           ls -lh build/libs/rewind-client-v1.0.jar
+          cp build/libs/rewind-client-v1.0.jar "$RUNNER_TEMP/rewind-client-v1.0.jar"
 
           rm -rf libs
 
@@ -330,3 +239,21 @@ jobs:
 
           git tag -a "$TARGET_TAG" -m "Rewind Client mc-1.18 v1.0"
           git push origin "refs/tags/$TARGET_TAG"
+
+          mkdir -p build/libs
+          cp "$RUNNER_TEMP/rewind-client-v1.0.jar" build/libs/rewind-client-v1.0.jar
+
+      - name: Publish mc-1.18 v1.0 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mc-1.18-v1.0
+          name: mc-1.18 v1.0
+          body: |
+            # Rewind Client — Minecraft 1.18 v1.0
+
+            Minecraft Java Edition 1.18.2 / Fabric Loader 0.14.7 / Java 17.
+
+            Based on Meteor Client v0.4.9. The original source attribution and GPL-3.0 license are retained. The bundled Baritone component is LGPL-3.0; both license notices are included.
+          files: build/libs/rewind-client-v1.0.jar
+          fail_on_unmatched_files: true
+          make_latest: false
