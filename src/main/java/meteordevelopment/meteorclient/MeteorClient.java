@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.events.game.OpenScreenEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.gui.WidgetScreen;
 import meteordevelopment.meteorclient.gui.tabs.Tabs;
@@ -169,8 +170,25 @@ public class MeteorClient implements ClientModInitializer {
     }
 
     private void toggleGui() {
-        if (Utils.canCloseGui()) mc.currentScreen.close();
-        else if (Utils.canOpenGui()) Tabs.get().getFirst().openScreen(GuiThemes.get());
+        if (Utils.canCloseGui()) {
+            mc.currentScreen.close();
+            return;
+        }
+
+        if (!Utils.canOpenGui()) return;
+
+        GuiTheme theme = GuiThemes.get();
+        if (theme == null) {
+            LOG.error("Cannot open ClickGUI because no GUI theme has been initialized.");
+            return;
+        }
+
+        if (Tabs.get().isEmpty()) {
+            LOG.error("Cannot open ClickGUI because no GUI tabs have been registered.");
+            return;
+        }
+
+        Tabs.get().getFirst().openScreen(theme);
     }
 
     // Hide HUD
@@ -181,7 +199,8 @@ public class MeteorClient implements ClientModInitializer {
     private void onOpenScreen(OpenScreenEvent event) {
         if (event.screen instanceof WidgetScreen) {
             if (!wasWidgetScreen) wasHudHiddenRoot = mc.options.hudHidden;
-            if (GuiThemes.get().hideHUD() || wasHudHiddenRoot) {
+            GuiTheme theme = GuiThemes.get();
+            if ((theme != null && theme.hideHUD()) || wasHudHiddenRoot) {
                 // Always show the MC HUD in the HUD editor screen since people like
                 // to align some items with the hotbar or chat
                 mc.options.hudHidden = !(event.screen instanceof HudEditorScreen);

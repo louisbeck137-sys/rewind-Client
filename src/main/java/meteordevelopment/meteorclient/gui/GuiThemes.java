@@ -46,7 +46,7 @@ public class GuiThemes {
             }
         }
 
-        if (theme == null) select("Rewind");
+        if (theme == null && !themes.isEmpty()) select(themes.get(0).name);
     }
 
     public static void add(GuiTheme theme) {
