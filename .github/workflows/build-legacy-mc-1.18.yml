@@ -1,4 +1,4 @@
-name: Build legacy Rewind Client release
+name: Build versioned Rewind Client release
 
 on:
   workflow_dispatch:
@@ -37,7 +37,8 @@ jobs:
           case "$MC_VERSION" in
             1.18.2) JAVA_VERSION=17 ;;
             1.21.11) JAVA_VERSION=21 ;;
-            *) echo "Unsupported legacy Minecraft version: $MC_VERSION"; exit 1 ;;
+            26.4.1) JAVA_VERSION=25 ;;
+            *) echo "Unsupported Minecraft version: $MC_VERSION"; exit 1 ;;
           esac
 
           test -n "$CLIENT_VERSION"
