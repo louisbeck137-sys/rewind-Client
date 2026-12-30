@@ -84,7 +84,8 @@ dependencies {
     compileOnly(libs.lithium) { isTransitive = false }
     compileOnly(libs.iris) { isTransitive = false }
 
-    compileOnly(libs.baritone)
+    // Bundle Baritone so its pathfinding API and optional modules are available out of the box.
+    modInclude(libs.baritone)
     compileOnly(libs.modmenu)
 
     // Libraries (JAR-in-JAR)
