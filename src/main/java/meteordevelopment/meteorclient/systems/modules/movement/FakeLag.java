@@ -26,7 +26,7 @@ public class FakeLag extends Module {
 
     private final Setting<Integer> delayMs = sgGeneral.add(new IntSetting.Builder()
         .name("delay")
-        .description("How long to delay outgoing movement packets.")
+        .description("How long to hold movement packets before releasing them together.")
         .defaultValue(250)
         .min(50)
         .max(1000)
@@ -37,9 +37,10 @@ public class FakeLag extends Module {
 
     private final Object queueLock = new Object();
     private final ArrayDeque<QueuedPacket> queue = new ArrayDeque<>();
+    private long releaseAtNanos;
 
     public FakeLag() {
-        super(Categories.Movement, "fake-lag", "Delays movement packets sent to the server.");
+        super(Categories.Movement, "fake-lag", "Holds movement packets briefly, then releases them together.");
     }
 
     @EventHandler
@@ -47,10 +48,12 @@ public class FakeLag extends Module {
         if (!Utils.canUpdate() || event.isCancelled()) return;
         if (!(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
 
-        long releaseAt = System.nanoTime() + delayMs.get() * 1_000_000L;
-
         synchronized (queueLock) {
-            queue.addLast(new QueuedPacket(event.connection, packet, releaseAt));
+            if (queue.isEmpty()) {
+                releaseAtNanos = System.nanoTime() + delayMs.get() * 1_000_000L;
+            }
+
+            queue.addLast(new QueuedPacket(event.connection, packet));
         }
 
         event.cancel();
@@ -58,12 +61,12 @@ public class FakeLag extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        flush(false);
+        flushIfReady();
     }
 
     @Override
     public void onDeactivate() {
-        flush(true);
+        flushAll();
     }
 
     @Override
@@ -71,17 +74,36 @@ public class FakeLag extends Module {
         return delayMs.get() + "ms";
     }
 
-    private void flush(boolean force) {
-        long now = System.nanoTime();
-        List<QueuedPacket> ready = new ArrayList<>();
+    private void flushIfReady() {
+        List<QueuedPacket> ready;
 
         synchronized (queueLock) {
-            while (!queue.isEmpty() && (force || queue.peekFirst().releaseAt <= now)) {
-                ready.add(queue.removeFirst());
-            }
+            if (queue.isEmpty() || System.nanoTime() < releaseAtNanos) return;
+            ready = drainQueue();
         }
 
-        for (QueuedPacket queued : ready) {
+        sendQueued(ready);
+    }
+
+    private void flushAll() {
+        List<QueuedPacket> ready;
+
+        synchronized (queueLock) {
+            ready = drainQueue();
+        }
+
+        sendQueued(ready);
+    }
+
+    private List<QueuedPacket> drainQueue() {
+        List<QueuedPacket> ready = new ArrayList<>(queue);
+        queue.clear();
+        releaseAtNanos = 0L;
+        return ready;
+    }
+
+    private void sendQueued(List<QueuedPacket> packets) {
+        for (QueuedPacket queued : packets) {
             queued.connection.send(queued.packet, null, true);
         }
     }
@@ -89,12 +111,10 @@ public class FakeLag extends Module {
     private static final class QueuedPacket {
         private final Connection connection;
         private final ServerboundMovePlayerPacket packet;
-        private final long releaseAt;
 
-        private QueuedPacket(Connection connection, ServerboundMovePlayerPacket packet, long releaseAt) {
+        private QueuedPacket(Connection connection, ServerboundMovePlayerPacket packet) {
             this.connection = connection;
             this.packet = packet;
-            this.releaseAt = releaseAt;
         }
     }
 }
