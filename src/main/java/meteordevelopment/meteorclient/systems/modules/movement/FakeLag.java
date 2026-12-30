@@ -15,7 +15,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.Packet;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -24,9 +24,9 @@ import java.util.List;
 public class FakeLag extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
-    private final Setting<Integer> delayMs = sgGeneral.add(new IntSetting.Builder()
-        .name("delay")
-        .description("How long to hold movement packets before releasing them together.")
+    private final Setting<Integer> ping = sgGeneral.add(new IntSetting.Builder()
+        .name("ping")
+        .description("Additional client-to-server latency in milliseconds. Delays all outgoing packets, including keep-alive replies.")
         .defaultValue(250)
         .min(50)
         .max(1000)
@@ -37,23 +37,19 @@ public class FakeLag extends Module {
 
     private final Object queueLock = new Object();
     private final ArrayDeque<QueuedPacket> queue = new ArrayDeque<>();
-    private long releaseAtNanos;
 
     public FakeLag() {
-        super(Categories.Movement, "fake-lag", "Holds movement packets briefly, then releases them together.");
+        super(Categories.Movement, "fake-lag", "Adds artificial network latency by delaying outgoing packets.");
     }
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
         if (!Utils.canUpdate() || event.isCancelled()) return;
-        if (!(event.packet instanceof ServerboundMovePlayerPacket packet)) return;
+
+        long releaseAtNanos = System.nanoTime() + ping.get() * 1_000_000L;
 
         synchronized (queueLock) {
-            if (queue.isEmpty()) {
-                releaseAtNanos = System.nanoTime() + delayMs.get() * 1_000_000L;
-            }
-
-            queue.addLast(new QueuedPacket(event.connection, packet));
+            queue.addLast(new QueuedPacket(event.connection, event.packet, releaseAtNanos));
         }
 
         event.cancel();
@@ -61,7 +57,7 @@ public class FakeLag extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        flushIfReady();
+        flushReady();
     }
 
     @Override
@@ -71,15 +67,17 @@ public class FakeLag extends Module {
 
     @Override
     public String getInfoString() {
-        return delayMs.get() + "ms";
+        return ping.get() + "ms";
     }
 
-    private void flushIfReady() {
-        List<QueuedPacket> ready;
+    private void flushReady() {
+        List<QueuedPacket> ready = new ArrayList<>();
+        long now = System.nanoTime();
 
         synchronized (queueLock) {
-            if (queue.isEmpty() || System.nanoTime() < releaseAtNanos) return;
-            ready = drainQueue();
+            while (!queue.isEmpty() && queue.peekFirst().releaseAtNanos <= now) {
+                ready.add(queue.removeFirst());
+            }
         }
 
         sendQueued(ready);
@@ -89,17 +87,11 @@ public class FakeLag extends Module {
         List<QueuedPacket> ready;
 
         synchronized (queueLock) {
-            ready = drainQueue();
+            ready = new ArrayList<>(queue);
+            queue.clear();
         }
 
         sendQueued(ready);
-    }
-
-    private List<QueuedPacket> drainQueue() {
-        List<QueuedPacket> ready = new ArrayList<>(queue);
-        queue.clear();
-        releaseAtNanos = 0L;
-        return ready;
     }
 
     private void sendQueued(List<QueuedPacket> packets) {
@@ -110,11 +102,13 @@ public class FakeLag extends Module {
 
     private static final class QueuedPacket {
         private final Connection connection;
-        private final ServerboundMovePlayerPacket packet;
+        private final Packet<?> packet;
+        private final long releaseAtNanos;
 
-        private QueuedPacket(Connection connection, ServerboundMovePlayerPacket packet) {
+        private QueuedPacket(Connection connection, Packet<?> packet, long releaseAtNanos) {
             this.connection = connection;
             this.packet = packet;
+            this.releaseAtNanos = releaseAtNanos;
         }
     }
 }
