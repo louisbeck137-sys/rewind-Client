@@ -486,6 +486,7 @@ public class Modules extends System<Modules> {
         add(new AutoWalk());
         add(new AutoWasp());
         add(new Blink());
+        add(new FakeLag());
         add(new ClickTP());
         add(new ElytraBoost());
         add(new ElytraFly());
